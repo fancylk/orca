@@ -33,10 +33,18 @@ type Props = {
   incomplete: boolean
   viewedScope: GiteaViewedScope | null
   onOpenFile: (file: GiteaPrFile) => void
+  /** Keeps the last row clear of a floating footer; the default serves screens with none. */
+  contentBottomPadding?: number
 }
 
 /** The PR's changed files: a search, a view of what was seen, and the directory tree or a flat list. */
-export function GiteaPrFilesList({ files, incomplete, viewedScope, onOpenFile }: Props) {
+export function GiteaPrFilesList({
+  files,
+  incomplete,
+  viewedScope,
+  onOpenFile,
+  contentBottomPadding = spacing.lg
+}: Props) {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
   const t = useMobileTranslation()
@@ -163,7 +171,7 @@ export function GiteaPrFilesList({ files, incomplete, viewedScope, onOpenFile }:
               : t('pullRequest.gitea.noMatchingFiles', 'No files match')}
           </Text>
         }
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: contentBottomPadding }]}
         renderItem={({ item }) =>
           item.kind === 'dir' ? (
             <Pressable

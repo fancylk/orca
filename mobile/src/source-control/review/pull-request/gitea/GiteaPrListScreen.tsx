@@ -179,10 +179,14 @@ export function GiteaPrListScreen({
                       })}`
                     : ''}
                 </Text>
-                <Text style={styles.stats}>
-                  <Text style={styles.additions}>+{item.additions}</Text>
-                  <Text style={styles.deletions}> −{item.deletions}</Text>
-                </Text>
+                {/* Gitea's list endpoint sends no additions or deletions, so a zero pair there is
+                    unknown, not an empty diff; the detail read carries the real counts. */}
+                {item.additions + item.deletions > 0 ? (
+                  <Text style={styles.stats}>
+                    <Text style={styles.additions}>+{item.additions}</Text>
+                    <Text style={styles.deletions}> −{item.deletions}</Text>
+                  </Text>
+                ) : null}
               </View>
               <Text style={styles.title} numberOfLines={2}>
                 {item.title}

@@ -60,7 +60,7 @@ export function GiteaPrDetailFooter({
   }
   return (
     <>
-      <View style={[styles.footer, { paddingBottom: Math.max(bottomInset, spacing.sm) }]}>
+      <View style={[styles.footer, { paddingBottom: Math.max(bottomInset, spacing.lg) }]}>
         {mergeError ? <Text style={styles.error}>{mergeError}</Text> : null}
         {gitea.state === 'merged' ? (
           <View style={styles.mergedNote}>

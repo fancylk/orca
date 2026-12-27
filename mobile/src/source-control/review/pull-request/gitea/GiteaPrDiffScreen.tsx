@@ -114,7 +114,7 @@ export function GiteaPrDiffScreenBody({
         </>
       }
       footer={
-        <View style={[styles.footer, { bottom: Math.max(bottomInset, spacing.sm) }]}>
+        <View style={[styles.footer, { bottom: Math.max(bottomInset, spacing.lg) }]}>
           <FooterButton
             onPress={onPrev}
             disabled={!hasPrev}

@@ -207,12 +207,16 @@ export function GiteaPrDetailScreen({ hostId, worktreeId, number }: Props) {
             incomplete={details.filesIncomplete}
             viewedScope={viewedScope}
             onOpenFile={(file) => setDiffFile(file.path)}
+            contentBottomPadding={Math.max(insets.bottom, spacing.lg) + 96}
           />
         </View>
       ) : (
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 96 }]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: Math.max(insets.bottom, spacing.lg) + 96 }
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <GiteaPrOverview
