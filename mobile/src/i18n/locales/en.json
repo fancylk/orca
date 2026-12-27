@@ -2698,6 +2698,13 @@
     "gitea": {
       "allPullRequests": "All pull requests",
       "allPullRequestsDetail": "Browse and search this repository",
+      "repoAuthMissingShort": "No token",
+      "repoAuthMissingTitle": "Credentials not configured",
+      "repoAuthMissingBody": "No Gitea token matches {{host}}. Configure credentials for this host on your desktop to review its pull requests.",
+      "detachedShort": "detached",
+      "detachedTitle": "Detached HEAD",
+      "detachedBodyWithSha": "This repository is checked out at commit {{sha}}. Browse all pull requests below.",
+      "detachedBody": "This repository is not on a branch. Browse all pull requests below.",
       "mergeConflicting": "This pull request conflicts with its base branch.",
       "openInBrowser": "Open in browser",
       "closedWithoutMerge": "Closed without merging.",

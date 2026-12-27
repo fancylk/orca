@@ -8,7 +8,11 @@ import type {
 import { useHostQueries } from '../../../../query/host-query'
 import { useWorkspaceExecutionHost } from '../../../../navigation/workspace-execution-host'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
-import { giteaPrListQuery, type GiteaPrListInput } from '../mobile-gitea-pr-queries'
+import {
+  giteaPrListQuery,
+  normalizeGiteaSubmoduleKey,
+  type GiteaPrListInput
+} from '../mobile-gitea-pr-queries'
 
 export type GiteaPrListModel = {
   items: GiteaPrSummary[]
@@ -67,15 +71,17 @@ export function useGiteaPrList(args: {
   hostId: string
   client: RpcClient | null
   worktreeId: string
+  submodulePath?: string | null
   state: GiteaPrListState
   query: string
 }): GiteaPrListModel {
-  const { hostId, client, worktreeId, state, query } = args
+  const { hostId, client, worktreeId, submodulePath, state, query } = args
+  const normalizedSubmodule = normalizeGiteaSubmoduleKey(submodulePath)
   const queryClient = useQueryClient()
   const exec = useWorkspaceExecutionHost() ?? 'local'
   const target = useMemo(() => ({ exec, worktree: worktreeId }), [exec, worktreeId])
   const host = useMemo(() => ({ hostId, client }), [client, hostId])
-  const key = `${state}\u0000${query}`
+  const key = `${normalizedSubmodule}\u0000${state}\u0000${query}`
   // Why one state object: the page cursor belongs to one filter, so a new filter starts at its first page
   // without an effect. A filtered call may read several server pages, so the next page comes from its answer.
   const [paging, setPaging] = useState<PageState>({ key, pages: [1], autoAdvances: 0 })
@@ -85,8 +91,14 @@ export function useGiteaPrList(args: {
   )
   const { pages, autoAdvances } = current
   const inputs = useMemo<GiteaPrListInput[]>(
-    () => pages.map((page) => ({ state, page, query })),
-    [pages, query, state]
+    () =>
+      pages.map((page) => ({
+        state,
+        page,
+        query,
+        ...(normalizedSubmodule ? { submodulePath: normalizedSubmodule } : {})
+      })),
+    [normalizedSubmodule, pages, query, state]
   )
   const combined = useHostQueries(giteaPrListQuery, host, target, inputs, combinePages)
   const nextPage = (combined.lastPage ?? pages.at(-1) ?? 1) + 1

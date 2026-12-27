@@ -21,7 +21,11 @@ import { GiteaPrDetailNotReady } from './GiteaPrDetailNotReady'
 import { openExternalLink } from '../../../../platform/external-links/external-link'
 import { triggerSelection } from '../../../../platform/haptics/haptics'
 import { giteaChecksToPrChecks, giteaDetailsToPrInfo } from '../mobile-gitea-pr-adapter'
-import { giteaPrChecksQuery, giteaPrDetailsQuery } from '../mobile-gitea-pr-queries'
+import {
+  giteaPrChecksQuery,
+  giteaPrDetailsQuery,
+  normalizeGiteaSubmoduleKey
+} from '../mobile-gitea-pr-queries'
 import { fetchMergeGiteaPr } from '../mobile-gitea-pr-rpc'
 import { GiteaPrOverview } from './GiteaPrDetailOverview'
 import { GiteaPrFilesList } from './GiteaPrFilesList'
@@ -33,15 +37,16 @@ export type Props = {
   hostId: string
   /** The workspace whose remote names the repository; the PR need not belong to its branch. */
   worktreeId: string
+  submodulePath?: string
   number: number
 }
 
 type Segment = 'overview' | 'files'
 
-const NO_DETAILS = { number: 0, headSha: null }
+const NO_DETAILS = { number: 0, headSha: null, submodulePath: '' }
 
 /** A pull request read in full: header, checks, labels and description, then its files and diffs. */
-export function GiteaPrDetailScreen({ hostId, worktreeId, number }: Props) {
+export function GiteaPrDetailScreen({ hostId, worktreeId, submodulePath, number }: Props) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const router = useRouter()
@@ -49,16 +54,31 @@ export function GiteaPrDetailScreen({ hostId, worktreeId, number }: Props) {
   const queryClient = useQueryClient()
   const { client } = useHostClient(hostId)
   const exec = useWorkspaceExecutionHost() ?? 'local'
+  const normalizedSubmodule = normalizeGiteaSubmoduleKey(submodulePath) || undefined
   const target = useMemo(() => ({ exec, worktree: worktreeId }), [exec, worktreeId])
   const host = useMemo(() => ({ hostId, client }), [client, hostId])
   const connected = client !== null && number > 0
-  const detailsInput = useMemo(() => ({ number, headSha: null }), [number])
+  const detailsInput = useMemo(
+    () => ({
+      number,
+      headSha: null,
+      ...(normalizedSubmodule ? { submodulePath: normalizedSubmodule } : {})
+    }),
+    [normalizedSubmodule, number]
+  )
   const detailsQuery = useHostQuery(giteaPrDetailsQuery, host, target, detailsInput, {
     enabled: connected
   })
   const details = detailsQuery.data
   const headSha = details?.gitea.headSha ?? null
-  const checksInput = useMemo(() => ({ number, headSha }), [headSha, number])
+  const checksInput = useMemo(
+    () => ({
+      number,
+      headSha,
+      ...(normalizedSubmodule ? { submodulePath: normalizedSubmodule } : {})
+    }),
+    [headSha, normalizedSubmodule, number]
+  )
   const checksQuery = useHostQuery(giteaPrChecksQuery, host, target, checksInput ?? NO_DETAILS, {
     enabled: connected && details !== undefined
   })
@@ -121,7 +141,8 @@ export function GiteaPrDetailScreen({ hostId, worktreeId, number }: Props) {
       const outcome = await fetchMergeGiteaPr(client, worktreeId, {
         number,
         method,
-        expectedHeadSha: reviewedHeadSha
+        expectedHeadSha: reviewedHeadSha,
+        submodulePath: normalizedSubmodule
       })
       if (!outcome.ok) {
         return { ok: false, error: outcome.error }
@@ -130,7 +151,7 @@ export function GiteaPrDetailScreen({ hostId, worktreeId, number }: Props) {
       await live()
       return { ok: true }
     },
-    [client, live, number, worktreeId]
+    [client, live, normalizedSubmodule, number, worktreeId]
   )
 
   if (diffFile && details) {
@@ -140,6 +161,7 @@ export function GiteaPrDetailScreen({ hostId, worktreeId, number }: Props) {
           hostId={hostId}
           client={client}
           worktreeId={worktreeId}
+          submodulePath={normalizedSubmodule}
           filePath={diffFile}
           details={details}
           viewed={viewed}

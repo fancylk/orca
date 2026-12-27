@@ -27,6 +27,7 @@ import { prStateBadge } from '../checks/pr-checks-presentation'
 import { statusColor } from '../../status/pr-sidebar-status-color'
 import { PrStateIcon } from '../../status/PrStateIcon'
 import { commentRelativeTime } from '../comments/pr-comment-relative-time'
+import { giteaPrListItemKey } from '../mobile-pr-sidebar-presentation'
 import { useGiteaPrList } from './use-gitea-pr-list'
 
 const SEARCH_DEBOUNCE_MS = 250
@@ -35,10 +36,12 @@ const SEARCH_DEBOUNCE_MS = 250
 export function GiteaPrListScreen({
   hostId,
   worktreeId,
+  submodulePath,
   title
 }: {
   hostId: string
   worktreeId: string
+  submodulePath?: string
   /** The workspace's label, until a page names the repository. */
   title?: string
 }) {
@@ -54,14 +57,19 @@ export function GiteaPrListScreen({
     const timer = setTimeout(() => setQuery(search.trim()), SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
   }, [search])
-  const list = useGiteaPrList({ hostId, client, worktreeId, state, query })
+  const list = useGiteaPrList({ hostId, client, worktreeId, submodulePath, state, query })
   const back = useMemo(() => () => router.back(), [router])
   const repoLabel = list.items[0]?.repo
   const openDetail = (pr: GiteaPrSummary) => {
     triggerSelection()
     router.push({
       pathname: '/h/[hostId]/pr/detail',
-      params: { hostId, worktreeId, number: String(pr.number) }
+      params: {
+        hostId,
+        worktreeId,
+        number: String(pr.number),
+        ...(submodulePath ? { submodulePath } : {})
+      }
     })
   }
   const header = (
@@ -124,7 +132,7 @@ export function GiteaPrListScreen({
       ) : (
         <FlatList
           data={list.items}
-          keyExtractor={(pr) => String(pr.number)}
+          keyExtractor={giteaPrListItemKey}
           ListHeaderComponent={header}
           ListEmptyComponent={
             list.loading ? (

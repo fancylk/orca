@@ -9,13 +9,22 @@ export default withWorkspaceRoute(function MobileGiteaPrListRoute() {
   const params = useLocalSearchParams<{
     hostId?: string | string[]
     worktreeId?: string | string[]
+    submodulePath?: string | string[]
     name?: string | string[]
   }>()
   const hostId = firstParam(params.hostId)
   const worktreeId = firstParam(params.worktreeId)
+  const submodulePath = firstParam(params.submodulePath)
   const name = firstParam(params.name)
   if (!hostId || !worktreeId) {
     return <PageRouteUnavailableScreen hostId={hostId} />
   }
-  return <GiteaPrListScreen hostId={hostId} worktreeId={worktreeId} title={name || undefined} />
+  return (
+    <GiteaPrListScreen
+      hostId={hostId}
+      worktreeId={worktreeId}
+      submodulePath={submodulePath || undefined}
+      title={name || undefined}
+    />
+  )
 })

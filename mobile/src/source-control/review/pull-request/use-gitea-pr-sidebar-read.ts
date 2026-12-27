@@ -22,16 +22,33 @@ export function useGiteaPrSidebarRead(args: {
   target: HostQueryTarget
   pr: PRInfo | null
   reviewProvider: PrSidebarProvider
+  submodulePath?: string | null
   demanded: boolean
   detailsDemanded: boolean
   scope: string | null
   resource: string | null
 }) {
-  const { host, target, pr, reviewProvider, demanded, detailsDemanded, scope, resource } = args
+  const {
+    host,
+    target,
+    pr,
+    reviewProvider,
+    submodulePath,
+    demanded,
+    detailsDemanded,
+    scope,
+    resource
+  } = args
   const giteaDetailsInput = useMemo(
     (): GiteaPrDetailsInput | null =>
-      pr && reviewProvider === 'gitea' ? { number: pr.number, headSha: pr.headSha ?? null } : null,
-    [pr, reviewProvider]
+      pr && reviewProvider === 'gitea'
+        ? {
+            number: pr.number,
+            headSha: pr.headSha ?? null,
+            ...(submodulePath ? { submodulePath } : {})
+          }
+        : null,
+    [pr, reviewProvider, submodulePath]
   )
   const resourceScope = scope && resource && `${scope}\u0000${resource}`
   // The details read carries no checks, so the light read keeps polling beside it rather than being seeded from it.

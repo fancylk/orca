@@ -253,12 +253,19 @@ export function GiteaPrDiffScreen({
   const host = useMemo(() => ({ hostId: tab.hostId, client: tab.client }), [tab.client, tab.hostId])
   const number = data?.pr.number ?? 0
   const headSha = data?.pr.headSha ?? null
+  const submodulePath = tab.giteaSubmodulePath || undefined
   // Remembered per file: walking on must not hand the next file an expansion asked for the last.
   const [expandedFor, setExpandedFor] = useState<string | null>(null)
   const expanded = expandedFor === filePath
   const input = useMemo(
-    () => ({ number, filePath, headSha, expand: expanded }),
-    [expanded, filePath, headSha, number]
+    () => ({
+      number,
+      filePath,
+      headSha,
+      expand: expanded,
+      ...(submodulePath ? { submodulePath } : {})
+    }),
+    [expanded, filePath, headSha, number, submodulePath]
   )
   const diffQuery = useHostQuery(giteaPrDiffQuery, host, target, input, { enabled: number > 0 })
   const diff = diffQuery.data

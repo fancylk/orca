@@ -1,3 +1,7 @@
+import type {
+  GiteaPrSummary,
+  GiteaWorkspaceRepo
+} from '../../../../../src/shared/source-control/gitea/gitea-pr-types'
 import type { PrSidebarProvider, PrSidebarState } from './mobile-pr-sidebar-state'
 
 // Keep sidebar decisions pure and RN-free for Node tests.
@@ -61,4 +65,33 @@ export function shouldShowGiteaAllPullRequestsEntry(args: {
     args.branch === 'error' ||
     args.branch === 'blocked'
   )
+}
+
+export function selectableGiteaWorkspaceRepos(
+  repos: readonly GiteaWorkspaceRepo[] | undefined
+): GiteaWorkspaceRepo[] {
+  if (!repos) {
+    return []
+  }
+  return repos.filter((repo) => repo.provider === 'gitea' && repo.initialized)
+}
+
+export function shouldShowGiteaRepoSwitcher(
+  repos: readonly GiteaWorkspaceRepo[] | undefined
+): boolean {
+  return selectableGiteaWorkspaceRepos(repos).length >= 2
+}
+
+export function isLegacyGiteaMethodNotFoundError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
+  return /unknown method|method not found|unsupported method|not implemented/i.test(message)
+}
+
+export function giteaPrListItemKey(pr: Pick<GiteaPrSummary, 'repo' | 'number'>): string {
+  return `${pr.repo.host}/${pr.repo.owner}/${pr.repo.repo}#${pr.number}`
+}
+
+export function giteaShortSha(sha: string | null | undefined): string | null {
+  const trimmed = sha?.trim() ?? ''
+  return trimmed.length > 0 ? trimmed.slice(0, 7) : null
 }

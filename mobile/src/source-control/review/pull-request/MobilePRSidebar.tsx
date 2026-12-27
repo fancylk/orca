@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View, type HostInstance } from 'react-native'
-import { FileDiff, GitPullRequest, MoreHorizontal, RotateCw } from 'lucide-react-native'
-import { useRouter } from 'expo-router'
+import { FileDiff, MoreHorizontal, RotateCw } from 'lucide-react-native'
 import { MobileLoadErrorState, MobileStateView } from '../../../components/feedback/MobileStateView'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
@@ -44,7 +43,12 @@ import { prTabStylesSheet } from './pr-tab-styles'
 import { mobilePrSidebarStylesSheet } from './mobile-pr-sidebar-styles'
 import { useThemedStyles } from '../../../theme/themed-styles'
 import { formatReviewNumber } from './mobile-gitlab-mr-adapter'
-import { useGiteaViewedFiles } from './gitea/gitea-pr-viewed-store'
+import { GiteaPrFilesRow, GiteaPrLabels, GiteaPrListEntryRow } from './gitea/GiteaPrSidebarRows'
+import {
+  GiteaRepoNotice,
+  GiteaRepoSwitcherBar,
+  giteaRepoNoticeKind
+} from './gitea/GiteaRepoSwitcherBar'
 
 type BranchCompare = { commitsAhead?: number; baseRef: string } | null
 
@@ -78,6 +82,16 @@ export function MobilePrTabBody({
   const { state, actions } = tab
   const branch = prSidebarRenderBranch(state)
   const container = [styles.container, grouped && styles.containerGrouped]
+  const giteaRepos = tab.giteaWorkspaceRepos
+  const activeGiteaRepo = tab.activeGiteaRepo
+  const repoSwitcher =
+    tab.provider === 'gitea' && giteaRepos.length >= 2 && tab.onSelectGiteaRepo ? (
+      <GiteaRepoSwitcherBar
+        repos={giteaRepos}
+        selectedSubmodulePath={tab.giteaSubmodulePath}
+        onSelect={tab.onSelectGiteaRepo}
+      />
+    ) : null
   const showGiteaAllPrs = shouldShowGiteaAllPullRequestsEntry({
     provider: tab.provider,
     branch,
@@ -88,6 +102,28 @@ export function MobilePrTabBody({
       <GiteaPrListEntryRow tab={tab} />
     </ListGroup>
   ) : null
+
+  if (tab.provider === 'gitea' && activeGiteaRepo && giteaRepoNoticeKind(activeGiteaRepo)) {
+    return (
+      <View style={container}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[
+            styles.content,
+            styles.contentFill,
+            !footer && { paddingBottom: bottomInset }
+          ]}
+        >
+          {repoSwitcher}
+          <GiteaRepoNotice repo={activeGiteaRepo} />
+          <ListGroup>
+            <GiteaPrListEntryRow tab={tab} />
+          </ListGroup>
+        </ScrollView>
+        {footer}
+      </View>
+    )
+  }
 
   const blockedFallback =
     tab.provider === 'gitlab'
@@ -104,10 +140,18 @@ export function MobilePrTabBody({
       tab.provider === 'gitlab'
         ? t('components.prSidebar.loadingMr', 'Loading merge request…')
         : t('components.prSidebar.loading', 'Loading pull request…')
+    if (repoSwitcher) {
+      return (
+        <View style={container}>
+          <View style={styles.content}>{repoSwitcher}</View>
+          <MobileStateView loading title={title} />
+        </View>
+      )
+    }
     return <MobileStateView loading title={title} />
   }
   const wrapFallback = (content: ReactNode) =>
-    !showGiteaAllPrs ? (
+    !showGiteaAllPrs && !repoSwitcher ? (
       content
     ) : (
       <View style={container}>
@@ -119,6 +163,7 @@ export function MobilePrTabBody({
             !footer && { paddingBottom: bottomInset }
           ]}
         >
+          {repoSwitcher}
           {content}
           {giteaAllPrsFallback}
         </ScrollView>
@@ -182,6 +227,7 @@ export function MobilePrTabBody({
             !footer && { paddingBottom: bottomInset }
           ]}
         >
+          {repoSwitcher}
           {refreshFailed}
           <PrTabEmptyState tab={tab} branchCompare={branchCompare} />
           {giteaAllPrsFallback}
@@ -200,6 +246,7 @@ export function MobilePrTabBody({
         contentContainerStyle={[styles.content, !footer && { paddingBottom: bottomInset }]}
         showsVerticalScrollIndicator={false}
       >
+        {repoSwitcher}
         {refreshFailed}
         <PrTabSections tab={tab} data={state.data} onOpenChanges={onOpenChanges} />
       </ScrollView>
@@ -288,84 +335,6 @@ function PrTabSections({
       {isGitea ? <GiteaPrLabels data={data} /> : null}
       <PrDescription tab={tab} data={data} readOnly={isGitea} />
     </>
-  )
-}
-
-// Gitea's changes row: the PR's files as the Files screen lists them, with what this phone has already seen.
-function GiteaPrFilesRow({ tab, data }: { tab: MobilePrTab; data: PrSidebarData }) {
-  const colors = useMobileColors()
-  const t = useMobileTranslation()
-  const files = data.giteaFiles ?? []
-  const headSha = data.pr.headSha ?? null
-  const scope =
-    data.gitea && headSha
-      ? { hostId: tab.hostId, repo: data.gitea.repo, number: data.pr.number, headSha }
-      : null
-  const { viewed } = useGiteaViewedFiles(scope)
-  const summary = {
-    additions: files.reduce((sum, file) => sum + file.additions, 0),
-    deletions: files.reduce((sum, file) => sum + file.deletions, 0)
-  }
-  return (
-    <ListRow
-      key="changes"
-      title={
-        files.length === 1
-          ? t('pullRequest.tab.filesChanged_one', '{{count}} file changed', { count: 1 })
-          : t('pullRequest.tab.filesChanged_other', '{{count}} files changed', {
-              count: files.length
-            })
-      }
-      subtitle={t('pullRequest.tab.viewedOf', '{{viewed}} of {{total}} viewed', {
-        viewed: files.filter((file) => viewed.has(file.path)).length,
-        total: files.length
-      })}
-      leading={<FileDiff size={20} color={colors.textSecondary} strokeWidth={2} />}
-      accessory={<PrChangesValue summary={{ title: '', meta: '', ...summary }} />}
-      navigates
-      onPress={tab.openFilesScreen}
-    />
-  )
-}
-
-// The way from one branch's PR to every PR of its repository.
-function GiteaPrListEntryRow({ tab }: { tab: MobilePrTab }) {
-  const colors = useMobileColors()
-  const t = useMobileTranslation()
-  const router = useRouter()
-  return (
-    <ListRow
-      key="allPullRequests"
-      title={t('pullRequest.gitea.allPullRequests', 'All pull requests')}
-      subtitle={t('pullRequest.gitea.allPullRequestsDetail', 'Browse and search this repository')}
-      leading={<GitPullRequest size={20} color={colors.textSecondary} strokeWidth={2} />}
-      navigates
-      onPress={() =>
-        router.push({
-          pathname: '/h/[hostId]/pr/list',
-          params: { hostId: tab.hostId, worktreeId: tab.worktreeId }
-        })
-      }
-    />
-  )
-}
-
-function GiteaPrLabels({ data }: { data: PrSidebarData }) {
-  const styles = useThemedStyles(mobilePrSidebarStylesSheet)
-  const labels = data.gitea?.labels ?? []
-  if (labels.length === 0) {
-    return null
-  }
-  return (
-    <View style={styles.labelRow}>
-      {labels.map((label) => (
-        <View key={label.name} style={[styles.labelPill, { borderColor: `#${label.color}` }]}>
-          <Text style={[styles.labelPillText, { color: `#${label.color}` }]} numberOfLines={1}>
-            {label.name}
-          </Text>
-        </View>
-      ))}
-    </View>
   )
 }
 

@@ -5,7 +5,8 @@ import type {
   GiteaPrDiff,
   GiteaPrFiles,
   GiteaPrListPage,
-  GiteaPrListState
+  GiteaPrListState,
+  GiteaWorkspaceRepo
 } from '../../../../../src/shared/source-control/gitea/gitea-pr-types'
 import { translate } from '../../../i18n/mobile-i18n'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
@@ -22,8 +23,27 @@ import {
   giteaPrDetailsSchema,
   giteaPrDiffSchema,
   giteaPrFilesSchema,
-  giteaPrListPageSchema
+  giteaPrListPageSchema,
+  giteaWorkspaceReposSchema
 } from './mobile-gitea-pr-schemas'
+
+function giteaScopeParams(worktreeId: string, submodulePath?: string | null) {
+  const normalized = submodulePath?.trim()
+  return {
+    repo: mobileRepoSelectorFromWorktreeId(worktreeId),
+    ...(normalized ? { worktree: `id:${worktreeId}`, submodulePath: normalized } : {})
+  }
+}
+
+const giteaWorkspaceReposRead = bindDeferredRpcOperation(
+  defineRpcOperation({
+    name: 'gitea.workspace-repos',
+    method: 'gitea.listRepos',
+    acceptance: 'require-result-or-throw-message',
+    barrier: 'after-caller-barrier',
+    read: rpcResultVariant('gitea-workspace-repos', giteaWorkspaceReposSchema)
+  })
+)
 
 // Every read returns null when the workspace's remote is not a Gitea one; the phone shows that as "not a Gitea repository".
 const giteaPrListRead = bindDeferredRpcOperation(
@@ -126,8 +146,23 @@ export type FetchGiteaPrListArgs = {
   page?: number
   perPage?: number
   query?: string | null
+  submodulePath?: string | null
   /** A user's Refresh or Retry; may start the host's stopped WSL distro. */
   wakeWslDistro?: boolean
+}
+
+export function fetchGiteaWorkspaceRepos(
+  client: UnvalidatedRpcRequestPort,
+  worktreeId: string,
+  args: { wakeWslDistro?: boolean } = {}
+): Promise<GitHubPrReadOutcome<GiteaWorkspaceRepo[]>> {
+  return settle(giteaWorkspaceReposRead.operation.method, giteaWorkspaceReposRead.interpret, () =>
+    giteaWorkspaceReposRead.request(client, {
+      repo: mobileRepoSelectorFromWorktreeId(worktreeId),
+      worktree: `id:${worktreeId}`,
+      ...(args.wakeWslDistro ? { wakeWslDistro: true } : {})
+    })
+  )
 }
 
 export function fetchGiteaPrList(
@@ -137,7 +172,7 @@ export function fetchGiteaPrList(
 ): Promise<GitHubPrReadOutcome<GiteaPrListPage | null>> {
   return settle(giteaPrListRead.operation.method, giteaPrListRead.interpret, () =>
     giteaPrListRead.request(client, {
-      repo: mobileRepoSelectorFromWorktreeId(worktreeId),
+      ...giteaScopeParams(worktreeId, args.submodulePath),
       ...(args.state ? { state: args.state } : {}),
       ...(args.page ? { page: args.page } : {}),
       ...(args.perPage ? { perPage: args.perPage } : {}),
@@ -150,11 +185,11 @@ export function fetchGiteaPrList(
 export function fetchGiteaPrDetails(
   client: UnvalidatedRpcRequestPort,
   worktreeId: string,
-  args: { number: number; wakeWslDistro?: boolean }
+  args: { number: number; submodulePath?: string | null; wakeWslDistro?: boolean }
 ): Promise<GitHubPrReadOutcome<GiteaPrDetails | null>> {
   return settle(giteaPrDetailsRead.operation.method, giteaPrDetailsRead.interpret, () =>
     giteaPrDetailsRead.request(client, {
-      repo: mobileRepoSelectorFromWorktreeId(worktreeId),
+      ...giteaScopeParams(worktreeId, args.submodulePath),
       number: args.number,
       ...(args.wakeWslDistro ? { wakeWslDistro: true } : {})
     })
@@ -164,11 +199,16 @@ export function fetchGiteaPrDetails(
 export function fetchGiteaPrChecks(
   client: UnvalidatedRpcRequestPort,
   worktreeId: string,
-  args: { number: number; headSha?: string | null; wakeWslDistro?: boolean }
+  args: {
+    number: number
+    headSha?: string | null
+    submodulePath?: string | null
+    wakeWslDistro?: boolean
+  }
 ): Promise<GitHubPrReadOutcome<GiteaPrChecks | null>> {
   return settle(giteaPrChecksRead.operation.method, giteaPrChecksRead.interpret, () =>
     giteaPrChecksRead.request(client, {
-      repo: mobileRepoSelectorFromWorktreeId(worktreeId),
+      ...giteaScopeParams(worktreeId, args.submodulePath),
       number: args.number,
       ...(args.headSha ? { headSha: args.headSha } : {}),
       ...(args.wakeWslDistro ? { wakeWslDistro: true } : {})
@@ -179,11 +219,16 @@ export function fetchGiteaPrChecks(
 export function fetchGiteaPrFiles(
   client: UnvalidatedRpcRequestPort,
   worktreeId: string,
-  args: { number: number; headSha?: string | null; wakeWslDistro?: boolean }
+  args: {
+    number: number
+    headSha?: string | null
+    submodulePath?: string | null
+    wakeWslDistro?: boolean
+  }
 ): Promise<GitHubPrReadOutcome<GiteaPrFiles | null>> {
   return settle(giteaPrFilesRead.operation.method, giteaPrFilesRead.interpret, () =>
     giteaPrFilesRead.request(client, {
-      repo: mobileRepoSelectorFromWorktreeId(worktreeId),
+      ...giteaScopeParams(worktreeId, args.submodulePath),
       number: args.number,
       ...(args.headSha ? { headSha: args.headSha } : {}),
       ...(args.wakeWslDistro ? { wakeWslDistro: true } : {})
@@ -199,12 +244,13 @@ export function fetchGiteaPrDiff(
     filePath?: string | null
     expand?: boolean
     headSha?: string | null
+    submodulePath?: string | null
     wakeWslDistro?: boolean
   }
 ): Promise<GitHubPrReadOutcome<GiteaPrDiff | null>> {
   return settle(giteaPrDiffRead.operation.method, giteaPrDiffRead.interpret, () =>
     giteaPrDiffRead.request(client, {
-      repo: mobileRepoSelectorFromWorktreeId(worktreeId),
+      ...giteaScopeParams(worktreeId, args.submodulePath),
       number: args.number,
       ...(args.filePath ? { filePath: args.filePath } : {}),
       ...(args.expand ? { expand: true } : {}),
@@ -224,12 +270,13 @@ export async function fetchMergeGiteaPr(
     expectedHeadSha?: string | null
     title?: string | null
     message?: string | null
+    submodulePath?: string | null
   }
 ): Promise<GitHubPrMutationOutcome> {
   let reply: RpcResponse
   try {
     reply = await giteaMergePrWrite.request(client, {
-      repo: mobileRepoSelectorFromWorktreeId(worktreeId),
+      ...giteaScopeParams(worktreeId, args.submodulePath),
       number: args.number,
       ...(args.method ? { method: args.method } : {}),
       ...(args.expectedHeadSha

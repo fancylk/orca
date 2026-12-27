@@ -4141,6 +4141,13 @@
     "gitea": {
       "allPullRequests": "全部 PR",
       "allPullRequestsDetail": "瀏覽並搜尋此存放庫的 PR",
+      "repoAuthMissingShort": "未設定憑證",
+      "repoAuthMissingTitle": "未設定此執行個體憑證",
+      "repoAuthMissingBody": "找不到符合 {{host}} 的 Gitea token。請在桌面端為該主機設定憑證後再審查其 PR。",
+      "detachedShort": "分離 HEAD",
+      "detachedTitle": "分離 HEAD",
+      "detachedBodyWithSha": "此存放庫目前檢出於提交 {{sha}}，請瀏覽下方全部 PR。",
+      "detachedBody": "此存放庫目前未處於分支上，請瀏覽下方全部 PR。",
       "mergeConflicting": "此 PR 與其目標分支存在衝突。",
       "openInBrowser": "在瀏覽器中開啟",
       "closedWithoutMerge": "已關閉，未合併。",

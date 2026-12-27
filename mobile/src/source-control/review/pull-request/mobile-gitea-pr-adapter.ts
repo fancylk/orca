@@ -83,11 +83,18 @@ export function giteaDetailsToPrInfo(details: GiteaPrDetails): PRInfo {
 
 export async function loadGiteaBranchReview(
   deps: Pick<PrSidebarLoadDeps, 'fetchWorktreeGitHubPRLink' | 'fetchForBranch'>,
-  args: { worktreeId: string; branch: string; headSha?: string | null; refresh?: boolean }
+  args: {
+    worktreeId: string
+    branch: string
+    submodulePath?: string | null
+    headSha?: string | null
+    refresh?: boolean
+  }
 ): Promise<PrBranchReview> {
   const link = await deps.fetchWorktreeGitHubPRLink(args.worktreeId)
   const outcome = await deps.fetchForBranch(args.worktreeId, {
     branch: args.branch,
+    ...(args.submodulePath ? { submodulePath: args.submodulePath } : {}),
     currentHeadOid: args.headSha ?? null,
     force: args.refresh,
     userRefresh: args.refresh

@@ -36,6 +36,7 @@ export function usePrSidebarProviderReads(args: {
   pr: PRInfo | null
   reviewProvider: PrSidebarProvider
   gitlabProject: GitLabProjectRef | null
+  giteaSubmodulePath?: string | null
   headSha: string | null
   reviewScope: string | null
   resource: string | null
@@ -51,6 +52,7 @@ export function usePrSidebarProviderReads(args: {
     pr,
     reviewProvider,
     gitlabProject,
+    giteaSubmodulePath,
     headSha,
     reviewScope,
     resource,
@@ -112,6 +114,7 @@ export function usePrSidebarProviderReads(args: {
       target,
       pr,
       reviewProvider,
+      submodulePath: giteaSubmodulePath,
       demanded,
       detailsDemanded,
       scope: reviewScope,

@@ -10,6 +10,7 @@ import {
   type PrSidebarState
 } from './mobile-pr-sidebar-state'
 import type { GitHubWorkItemDetails } from '../../../../../src/shared/github/work-items/work-item-types'
+import type { GiteaWorkspaceRepo } from '../../../../../src/shared/source-control/gitea/gitea-pr-types'
 import type { PrSidebarLoadOptions } from './use-mobile-pr-sidebar-controller'
 import { prActionSlices, type PrQueryScope, type PrSlice } from './mobile-pr-queries'
 import type { PrActionBusyKey } from './actions/pr-actions-engine'
@@ -39,6 +40,10 @@ type Input = {
   state: PrSidebarState
   /** The reads behind `state`, which writes patch and polling keeps fresh. */
   queries: PrQueryScope | null
+  giteaWorkspaceRepos?: readonly GiteaWorkspaceRepo[]
+  activeGiteaRepo?: GiteaWorkspaceRepo | null
+  giteaSubmodulePath?: string | null
+  onSelectGiteaRepo?: (submodulePath: string | null) => void
   refetch: (options?: PrSidebarLoadOptions) => Promise<void>
   /** Re-reads the parts of the PR a write changed; a failed read keeps the shown PR. */
   rereadSlices: (slices: readonly PrSlice[]) => Promise<void>
@@ -302,6 +307,10 @@ export function useMobilePrTab(input: Input) {
       [onOpenScreen]
     ),
     giteaDiffFile,
+    giteaWorkspaceRepos: input.giteaWorkspaceRepos ?? [],
+    activeGiteaRepo: input.activeGiteaRepo ?? null,
+    giteaSubmodulePath: input.giteaSubmodulePath ?? null,
+    onSelectGiteaRepo: input.onSelectGiteaRepo,
     confirm: requests.confirm,
     setConfirm: openConfirm,
     // A confirmation whose PR departed closes without acting; a current one acts on the PR it opened for.

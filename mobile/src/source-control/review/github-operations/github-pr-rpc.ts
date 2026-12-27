@@ -87,6 +87,7 @@ export function fetchHostedReviewForBranch(
   worktreeId: string,
   args: {
     branch: string
+    submodulePath?: string | null
     linkedGitHubPR?: number | null
     linkedGitLabMR?: number | null
     currentHeadOid?: string | null
@@ -94,9 +95,11 @@ export function fetchHostedReviewForBranch(
     userRefresh?: boolean
   }
 ): Promise<GitHubPrReadOutcome<HostedReviewInfo | null>> {
+  const submodulePath = args.submodulePath?.trim()
   return settleGithubPrRead(hostedReviewBranchLookupRead, () =>
     hostedReviewBranchLookupRead.request(client, {
       repo: mobileRepoSelectorFromWorktreeId(worktreeId),
+      ...(submodulePath ? { worktree: `id:${worktreeId}`, submodulePath } : {}),
       branch: args.branch,
       linkedGitHubPR: args.linkedGitHubPR ?? null,
       ...(args.linkedGitLabMR !== undefined ? { linkedGitLabMR: args.linkedGitLabMR } : {}),

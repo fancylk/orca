@@ -12,7 +12,8 @@ import type {
   GiteaPrFiles,
   GiteaPrListPage,
   GiteaPrReviewSummary,
-  GiteaPrSummary
+  GiteaPrSummary,
+  GiteaWorkspaceRepo
 } from '../../../../../src/shared/source-control/gitea/gitea-pr-types'
 import {
   openEnum,
@@ -396,3 +397,29 @@ export const giteaMergePrResultSchema: z.ZodType<GiteaMergePrResult, unknown> = 
         translate('sourceControl.gitea.mergeFailed', 'The pull request could not be merged.')
     }))
 ])
+
+export const giteaWorkspaceRepoSchema = z
+  .looseObject({
+    submodulePath: prNullableText('submodulePath'),
+    displayName: z.string().min(1),
+    initialized: prFlag('initialized'),
+    provider: openEnum(['gitea', 'other', 'none'] as const, 'none').catch('none'),
+    giteaRepo: salvagedOptional('giteaRepo', repoSchema).nullable(),
+    branch: prNullableText('branch'),
+    detached: prFlag('detached'),
+    headSha: prNullableText('headSha'),
+    authMatched: prFlag('authMatched')
+  })
+  .transform((entry): GiteaWorkspaceRepo => ({
+    submodulePath: entry.submodulePath ?? null,
+    displayName: entry.displayName,
+    initialized: entry.initialized ?? false,
+    provider: entry.provider,
+    giteaRepo: entry.giteaRepo ?? null,
+    branch: entry.branch ?? null,
+    detached: entry.detached ?? false,
+    headSha: entry.headSha ?? null,
+    authMatched: entry.authMatched ?? false
+  }))
+
+export const giteaWorkspaceReposSchema = salvagingArray(giteaWorkspaceRepoSchema)

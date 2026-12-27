@@ -5,10 +5,14 @@ import { readHostQueryLive, useHostQuery } from '../../../../query/host-query'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { useWorkspaceExecutionHost } from '../../../../navigation/workspace-execution-host'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
-import { giteaPrDiffQuery, type GiteaPrSidebarDetails } from '../mobile-gitea-pr-queries'
+import {
+  giteaPrDiffQuery,
+  normalizeGiteaSubmoduleKey,
+  type GiteaPrSidebarDetails
+} from '../mobile-gitea-pr-queries'
 import { GiteaPrDiffScreenBody } from './GiteaPrDiffScreen'
 
-const NO_DIFF = { number: 0, filePath: '', headSha: null, expand: false }
+const NO_DIFF = { number: 0, filePath: '', headSha: null, expand: false, submodulePath: '' }
 
 /**
  * One file of the PR read in place of the Overview; the file list's order decides Prev and Next,
@@ -18,6 +22,7 @@ export function GiteaPrDetailDiffPane({
   hostId,
   client,
   worktreeId,
+  submodulePath,
   filePath,
   details,
   viewed,
@@ -29,6 +34,7 @@ export function GiteaPrDetailDiffPane({
   hostId: string
   client: RpcClient | null
   worktreeId: string
+  submodulePath?: string
   filePath: string
   details: GiteaPrSidebarDetails
   viewed: ReadonlySet<string>
@@ -40,13 +46,20 @@ export function GiteaPrDetailDiffPane({
   const styles = useThemedStyles(stylesSheet)
   const queryClient = useQueryClient()
   const exec = useWorkspaceExecutionHost() ?? 'local'
+  const normalizedSubmodule = normalizeGiteaSubmoduleKey(submodulePath) || undefined
   const target = useMemo(() => ({ exec, worktree: worktreeId }), [exec, worktreeId])
   const host = useMemo(() => ({ hostId, client }), [client, hostId])
   const number = details.gitea.number
   const headSha = details.gitea.headSha ?? null
   const input = useMemo(
-    () => ({ number, filePath, headSha, expand: false }),
-    [filePath, headSha, number]
+    () => ({
+      number,
+      filePath,
+      headSha,
+      expand: false,
+      ...(normalizedSubmodule ? { submodulePath: normalizedSubmodule } : {})
+    }),
+    [filePath, headSha, normalizedSubmodule, number]
   )
   const query = useHostQuery(giteaPrDiffQuery, host, target, input ?? NO_DIFF, {
     enabled: client !== null && number > 0

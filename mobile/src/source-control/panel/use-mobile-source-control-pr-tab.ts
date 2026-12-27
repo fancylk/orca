@@ -64,6 +64,9 @@ export function useMobileSourceControlPrTab({
   const isHostedRepo = prController.prSidebarIsSupportedRepo
   const provider = prController.prSidebarProvider
   const refetchPr = prController.refetchPRSidebar
+  const giteaRepoBlocksBranch =
+    prController.activeGiteaRepo !== null &&
+    (prController.activeGiteaRepo.detached || !prController.activeGiteaRepo.authMatched)
   // Mid-probe false is still loading; do not flash unavailable. A known branch shows its PR without waiting for status.
   const prTabState: PrSidebarState = !prController.prSidebarRepoProbeLoaded
     ? { kind: 'loading' }
@@ -81,14 +84,19 @@ export function useMobileSourceControlPrTab({
                   'This tab needs a GitHub, GitLab or Gitea remote to show review details. For other supported hosts, create a review from Changes and open it in your browser.'
                 )
         }
-      : prBranch === null
-        ? ready
-          ? {
-              kind: 'error',
-              message: t('pullRequest.prViewPanel.branchUnavailable', 'Current branch unavailable.')
-            }
-          : { kind: 'loading' }
-        : prController.prSidebarState
+      : giteaRepoBlocksBranch
+        ? prController.prSidebarState
+        : prBranch === null
+          ? ready
+            ? {
+                kind: 'error',
+                message: t(
+                  'pullRequest.prViewPanel.branchUnavailable',
+                  'Current branch unavailable.'
+                )
+              }
+            : { kind: 'loading' }
+          : prController.prSidebarState
   const commitMessageRef = useRef(state.commitMessage)
   useLayoutEffect(() => {
     commitMessageRef.current = state.commitMessage
@@ -144,6 +152,10 @@ export function useMobileSourceControlPrTab({
     provider: isSupportedPrPanelProvider(provider) ? provider : undefined,
     state: prTabState,
     queries: prController.prQueries,
+    giteaWorkspaceRepos: prController.giteaWorkspaceRepos,
+    activeGiteaRepo: prController.activeGiteaRepo,
+    giteaSubmodulePath: prController.activeGiteaSubmodulePath,
+    onSelectGiteaRepo: prController.setSelectedGiteaSubmodulePath,
     refetch: refetchPr,
     rereadSlices: prController.rereadPRSlices,
     client,

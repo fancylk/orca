@@ -85,6 +85,7 @@ export type PrBranchInput = {
   branch: string
   head: string | null
   provider?: PrSidebarProvider
+  submodulePath?: string | null
 }
 export type PrChecksInput = PrRepoParams & { number: number; head: string | null }
 export type PrDetailsInput = PrRepoParams & { number: number }
@@ -178,6 +179,7 @@ export const prBranchReviewQuery = defineHostQuery({
         {
           worktreeId: target.worktree ?? '',
           branch: input.branch,
+          ...(input.submodulePath ? { submodulePath: input.submodulePath } : {}),
           provider: input.provider ?? 'github',
           headSha: input.head,
           // Only an action's read re-learns host status; revalidations reuse what this connection knows.

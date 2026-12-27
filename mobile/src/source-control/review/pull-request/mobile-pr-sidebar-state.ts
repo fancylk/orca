@@ -81,6 +81,7 @@ export type PrSidebarLoadDeps = {
     worktreeId: string,
     args: {
       branch: string
+      submodulePath?: string | null
       linkedGitHubPR?: number | null
       linkedGitLabMR?: number | null
       currentHeadOid?: string | null
@@ -172,6 +173,7 @@ export async function loadPrBranchReview(
   args: {
     worktreeId: string
     branch: string
+    submodulePath?: string | null
     provider?: PrSidebarProvider
     headSha?: string | null
     refresh?: boolean
