@@ -1,26 +1,28 @@
-import { useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { useMemo } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
 import type { PRCheckDetail } from '../../../../../../src/shared/github/checks/check-types'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import type { Translate } from '../../../../i18n/mobile-i18n'
-import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
+import { useMobileColors, useMobileColorScheme } from '../../../../theme/use-mobile-color-scheme'
 import { radii, spacing, type } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
+import { ListGroup, ListRow, LIST_LEADING_INSET } from '../../../../components/list/ListGroup'
 import { MiddleEllipsisText } from '../../../../components/text/MiddleEllipsisText'
-import { AutoHeight } from '../../../../components/motion/AutoHeight'
 import { useNow } from '../../../../hooks/use-now'
 import { prStateBadge } from '../checks/pr-checks-presentation'
 import { statusColor } from '../../status/pr-sidebar-status-color'
 import { PrStateIcon } from '../../status/PrStateIcon'
-import { PrMarkdown } from '../PrMarkdown'
 import { commentRelativeTime } from '../comments/pr-comment-relative-time'
+import { giteaDetailsToPrInfo } from '../mobile-gitea-pr-adapter'
 import type { GiteaPrSidebarDetails } from '../mobile-gitea-pr-queries'
+import { buildGiteaApprovalsGate } from '../overview/pr-tab-gates'
+import { buildPrConflictsGate } from '../overview/gitlab-pr-tab-gates'
+import { PrDescription, PrGateIcon } from '../overview/PrTabOverviewCards'
 import { giteaMergeMethodCopy } from './GiteaPrMergeSheet'
 import { GiteaPrChecksCard } from './GiteaPrChecksCard'
+import { resolveGiteaLabelColors } from './gitea-label-color'
 
-const COLLAPSED_DESCRIPTION_HEIGHT = 160
-
-/** The header, checks, labels, review state and description of one PR, as the Overview segment shows them. */
+/** The header, gates, labels and description of one PR, sharing native ListGroup/ListRow and PrDescription. */
 export function GiteaPrOverview({
   details,
   checks,
@@ -36,10 +38,17 @@ export function GiteaPrOverview({
 }) {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
+  const scheme = useMobileColorScheme()
   const t = useMobileTranslation()
   const now = useNow(60_000)
-  const [descriptionExpanded, setDescriptionExpanded] = useState(false)
   const { gitea } = details
+  const pr = useMemo(() => giteaDetailsToPrInfo(gitea), [gitea])
+  const approvalsGate = useMemo(() => buildGiteaApprovalsGate(gitea.review, t), [gitea.review, t])
+  const conflictsGate = useMemo(
+    () => buildPrConflictsGate(pr, gitea.baseRef, 'gitea', t),
+    [gitea.baseRef, pr, t]
+  )
+  const mergeSubtitle = useMemo(() => mergeDetailSubtitle(gitea, t), [gitea, t])
   const badge = prStateBadge(gitea.state, t)
   const badgeColor = statusColor(badge.token, colors)
   const meta = [
@@ -87,61 +96,59 @@ export function GiteaPrOverview({
           </Text>
         </Text>
       </View>
+      <ListGroup separatorInset={LIST_LEADING_INSET}>
+        <GiteaPrChecksCard
+          key="checks"
+          checks={checks}
+          loading={checksLoading}
+          incomplete={checksIncomplete}
+          actionsUnavailable={actionsUnavailable}
+        />
+        <ListRow
+          key="approvals"
+          title={approvalsGate.title}
+          subtitle={approvalsGate.subtitle ?? undefined}
+          leading={<PrGateIcon row={approvalsGate} />}
+        />
+        <ListRow
+          key="conflicts"
+          title={conflictsGate.title}
+          subtitle={mergeSubtitle ?? conflictsGate.subtitle ?? undefined}
+          leading={<PrGateIcon row={conflictsGate} />}
+        />
+      </ListGroup>
       {gitea.labels.length > 0 ? (
         <View style={styles.labels}>
-          {gitea.labels.map((label) => (
-            <View key={label.name} style={[styles.label, { borderColor: `#${label.color}` }]}>
-              <Text style={[styles.labelText, { color: `#${label.color}` }]} numberOfLines={1}>
-                {label.name}
-              </Text>
-            </View>
-          ))}
+          {gitea.labels.map((label) => {
+            const adapted = resolveGiteaLabelColors(label.color, scheme)
+            return (
+              <View
+                key={label.name}
+                style={[
+                  styles.label,
+                  adapted && {
+                    backgroundColor: adapted.backgroundColor,
+                    borderColor: adapted.borderColor
+                  }
+                ]}
+              >
+                <Text
+                  style={[styles.labelText, adapted && { color: adapted.textColor }]}
+                  numberOfLines={1}
+                >
+                  {label.name}
+                </Text>
+              </View>
+            )
+          })}
         </View>
       ) : null}
-      <GiteaPrChecksCard
-        checks={checks}
-        loading={checksLoading}
-        incomplete={checksIncomplete}
-        actionsUnavailable={actionsUnavailable}
-      />
-      <View style={styles.card}>
-        <Text style={styles.sectionLabel}>{t('pullRequest.gitea.review', 'Review')}</Text>
-        <Text style={styles.cardBody}>{reviewLine(gitea.review, t)}</Text>
-        <Text style={styles.sectionLabel}>{t('pullRequest.gitea.mergeability', 'Merge')}</Text>
-        <Text style={styles.cardBody}>{mergeLine(gitea, t)}</Text>
-      </View>
-      <View>
-        <Text style={styles.sectionLabel}>
-          {t('pullRequest.commentsSection.description', 'Description')}
-        </Text>
-        {gitea.body.trim() ? (
-          <>
-            <AutoHeight maxHeight={descriptionExpanded ? undefined : COLLAPSED_DESCRIPTION_HEIGHT}>
-              <PrMarkdown content={gitea.body} url={gitea.url} document />
-            </AutoHeight>
-            <Pressable
-              onPress={() => setDescriptionExpanded((value) => !value)}
-              accessibilityRole="button"
-              hitSlop={8}
-            >
-              <Text style={styles.showMore}>
-                {descriptionExpanded
-                  ? t('pullRequest.tab.showLess', 'Show less')
-                  : t('pullRequest.tab.showMore', 'Show more')}
-              </Text>
-            </Pressable>
-          </>
-        ) : (
-          <Text style={styles.muted}>
-            {t('pullRequest.commentsSection.noDescription', 'No description provided.')}
-          </Text>
-        )}
-      </View>
+      <PrDescription data={{ pr, details: details.details }} readOnly />
     </View>
   )
 }
 
-function mergeLine(gitea: GiteaPrSidebarDetails['gitea'], t: Translate): string {
+function mergeDetailSubtitle(gitea: GiteaPrSidebarDetails['gitea'], t: Translate): string | null {
   if (gitea.state === 'merged') {
     return t('pullRequest.tab.mergedInto', 'Merged into {{base}}', { base: gitea.baseRef })
   }
@@ -165,34 +172,6 @@ function mergeLine(gitea: GiteaPrSidebarDetails['gitea'], t: Translate): string 
   })
 }
 
-function reviewLine(review: GiteaPrSidebarDetails['gitea']['review'], t: Translate): string {
-  const parts: string[] = []
-  if (review.changesRequestedBy.length > 0) {
-    parts.push(
-      t('pullRequest.gates.requestedChangesBy', '{{logins}} requested changes', {
-        logins: review.changesRequestedBy.join(', ')
-      })
-    )
-  }
-  if (review.approvedBy.length > 0) {
-    parts.push(
-      t('pullRequest.gates.approvedBy', '{{logins}} approved', {
-        logins: review.approvedBy.join(', ')
-      })
-    )
-  }
-  if (review.requestedReviewers.length > 0) {
-    parts.push(
-      t('pullRequest.gates.reviewRequestedFrom', '{{logins}} requested', {
-        logins: review.requestedReviewers.join(', ')
-      })
-    )
-  }
-  return parts.length > 0
-    ? parts.join(' · ')
-    : t('pullRequest.gates.noApprovals', 'No approvals yet')
-}
-
 const stylesSheet = themedStyleSheet((colors) => ({
   overview: { gap: spacing.md },
   header: { gap: spacing.xs },
@@ -204,7 +183,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     paddingHorizontal: spacing.sm,
     paddingVertical: 1,
     borderRadius: radii.pill,
-    borderWidth: 1
+    borderWidth: StyleSheet.hairlineWidth
   },
   badgeText: { ...type.meta, fontWeight: '600' },
   meta: { ...type.meta, color: colors.textSecondary, flexShrink: 1 },
@@ -220,17 +199,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
     paddingVertical: 2,
     borderRadius: radii.pill,
     borderWidth: 1,
+    borderColor: colors.borderSubtle,
     backgroundColor: colors.bgRaised
   },
-  labelText: { ...type.meta, fontWeight: '600' },
-  card: {
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radii.surface,
-    backgroundColor: colors.bgRaised
-  },
-  cardBody: { ...type.rowSubtitle, color: colors.textPrimary },
-  sectionLabel: { ...type.sectionHeader, color: colors.textSecondary },
-  muted: { ...type.footnote, color: colors.textMuted },
-  showMore: { ...type.button, color: colors.textPrimary, paddingTop: spacing.xs }
+  labelText: { ...type.meta, fontWeight: '600', color: colors.textPrimary }
 }))

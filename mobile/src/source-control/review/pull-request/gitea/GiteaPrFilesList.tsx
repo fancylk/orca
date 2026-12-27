@@ -35,6 +35,10 @@ type Props = {
   onOpenFile: (file: GiteaPrFile) => void
   /** Keeps the last row clear of a floating footer; the default serves screens with none. */
   contentBottomPadding?: number
+  refreshing?: boolean
+  onRefresh?: () => void
+  /** Highlights the active file when shown inside a diff jump-to-file drawer. */
+  currentFilePath?: string | null
 }
 
 /** The PR's changed files: a search, a view of what was seen, and the directory tree or a flat list. */
@@ -43,7 +47,10 @@ export function GiteaPrFilesList({
   incomplete,
   viewedScope,
   onOpenFile,
-  contentBottomPadding = spacing.lg
+  contentBottomPadding = spacing.lg,
+  refreshing,
+  onRefresh,
+  currentFilePath = null
 }: Props) {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
@@ -205,12 +212,16 @@ export function GiteaPrFilesList({
             <GiteaFileRowView
               file={item.file}
               viewed={viewed.has(item.file.path)}
+              current={currentFilePath !== null && item.file.path === currentFilePath}
               underFolder={grouped}
               onOpen={() => onOpenFile(item.file)}
               onToggleViewed={() => toggleViewed(item.file)}
             />
           )
         }
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         style={styles.list}
       />
@@ -221,12 +232,14 @@ export function GiteaPrFilesList({
 function GiteaFileRowView({
   file,
   viewed,
+  current,
   underFolder,
   onOpen,
   onToggleViewed
 }: {
   file: GiteaPrFile
   viewed: boolean
+  current: boolean
   /** Under its folder header the file shows its name alone. */
   underFolder: boolean
   onOpen: () => void
@@ -239,11 +252,14 @@ function GiteaFileRowView({
   const added = file.status === 'added'
   const removed = file.status === 'removed'
   return (
-    <View style={[styles.fileRow, viewed && styles.fileRowViewed]}>
+    <View
+      style={[styles.fileRow, viewed && styles.fileRowViewed, current && styles.fileRowCurrent]}
+    >
       <Pressable
         style={({ pressed }) => [styles.filePress, pressed && pressedStyle]}
         onPress={onOpen}
         accessibilityRole="button"
+        accessibilityState={current ? { selected: true } : undefined}
         accessibilityLabel={`${file.path}, ${file.isBinary ? t('pullRequest.gitea.binaryFile', 'binary') : `+${file.additions} −${file.deletions}`}`}
       >
         <Text style={[styles.status, added && styles.statusAdded, removed && styles.statusDeleted]}>
@@ -327,6 +343,10 @@ const stylesSheet = themedStyleSheet((colors) => ({
     borderRadius: radii.control,
     marginBottom: spacing.xxs,
     paddingStart: spacing.sm
+  },
+  fileRowCurrent: {
+    borderWidth: 1,
+    borderColor: colors.textSecondary
   },
   fileRowViewed: { opacity: 0.6 },
   filePress: {

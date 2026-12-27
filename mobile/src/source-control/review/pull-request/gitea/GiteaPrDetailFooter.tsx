@@ -1,22 +1,20 @@
 import { useState } from 'react'
-import { Text, View } from 'react-native'
-import { ExternalLink, GitMerge } from 'lucide-react-native'
+import { StyleSheet, Text, View } from 'react-native'
+import { GitMerge } from 'lucide-react-native'
 import type {
   GiteaMergeMethod,
   GiteaPrDetails
 } from '../../../../../../src/shared/source-control/gitea/gitea-pr-types'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
-import { radii, spacing, type } from '../../../../theme/mobile-theme'
+import { spacing, type } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
-import { MobilePendingButton } from '../../../../components/controls/MobilePendingButton'
 import { SheetPrimaryButton } from '../../../../components/sheets/SheetPrimaryButton'
 import { BottomDrawer } from '../../../../components/bottom-drawer/BottomDrawer'
-import { openExternalLink } from '../../../../platform/external-links/external-link'
 import { triggerSelection } from '../../../../platform/haptics/haptics'
 import { DEFAULT_GITEA_MERGE_SETTINGS, GiteaPrMergeSheetBody } from './GiteaPrMergeSheet'
 
-/** The detail's bottom bar: merge through its own sheet, open in the browser, and where the merge landed. */
+/** The detail's bottom bar: one primary Merge action (or where the merge landed); external links sit in ⋯. */
 export function GiteaPrDetailFooter({
   gitea,
   open,
@@ -41,12 +39,14 @@ export function GiteaPrDetailFooter({
   const [mergeOpen, setMergeOpen] = useState(false)
   const [merging, setMerging] = useState(false)
   const [mergeError, setMergeError] = useState<string | null>(null)
+  const isDraft = gitea.state === 'draft'
   const canMerge = open && !conflicting
-  const conflictReason = t(
-    'pullRequest.gitea.mergeConflicting',
-    'This pull request conflicts with its base branch.'
-  )
-  const openInBrowser = () => gitea.url && openExternalLink(gitea.url)
+  const disabledReason = conflicting
+    ? t('pullRequest.gitea.mergeConflicting', 'This pull request conflicts with its base branch.')
+    : isDraft
+      ? t('pullRequest.prActionsState.draftHint', 'This pull request is still a draft')
+      : null
+  const showMergeButton = open || isDraft
   const runMerge = async (method: GiteaMergeMethod, reviewedHeadSha: string | null) => {
     setMerging(true)
     setMergeError(null)
@@ -58,10 +58,17 @@ export function GiteaPrDetailFooter({
     }
     return true
   }
+  if (!showMergeButton && gitea.state !== 'merged' && !mergeError) {
+    return null
+  }
   return (
     <>
-      <View style={[styles.footer, { paddingBottom: Math.max(bottomInset, spacing.lg) }]}>
-        {mergeError ? <Text style={styles.error}>{mergeError}</Text> : null}
+      <View style={[styles.footer, { paddingBottom: Math.max(bottomInset, spacing.md) }]}>
+        {mergeError ? (
+          <Text style={styles.error}>{mergeError}</Text>
+        ) : showMergeButton && !canMerge && disabledReason ? (
+          <Text style={styles.reason}>{disabledReason}</Text>
+        ) : null}
         {gitea.state === 'merged' ? (
           <View style={styles.mergedNote}>
             <GitMerge size={16} color={colors.statusPurple} strokeWidth={2.2} />
@@ -69,32 +76,20 @@ export function GiteaPrDetailFooter({
               {t('pullRequest.tab.mergedInto', 'Merged into {{base}}', { base: gitea.baseRef })}
             </Text>
           </View>
-        ) : null}
-        <View style={styles.actionRow}>
-          {open ? (
-            <SheetPrimaryButton
-              tone="merge"
-              icon={GitMerge}
-              label={t('pullRequest.prActionsSection.mergeButton', 'Merge')}
-              onPress={() => {
-                triggerSelection()
-                setMergeError(null)
-                setMergeOpen(true)
-              }}
-              busy={merging}
-              disabled={!canMerge}
-            />
-          ) : null}
-          <MobilePendingButton
-            label={t('pullRequest.gitea.openInBrowser', 'Open in browser')}
-            icon={<ExternalLink size={17} color={colors.textPrimary} strokeWidth={2.2} />}
-            style={styles.secondary}
-            labelStyle={styles.actionLabel}
-            spinnerColor={colors.textPrimary}
-            onPress={openInBrowser}
+        ) : showMergeButton ? (
+          <SheetPrimaryButton
+            tone="merge"
+            icon={GitMerge}
+            label={t('pullRequest.prActionsSection.mergeButton', 'Merge')}
+            onPress={() => {
+              triggerSelection()
+              setMergeError(null)
+              setMergeOpen(true)
+            }}
+            busy={merging}
+            disabled={!canMerge}
           />
-        </View>
-        {open && !canMerge ? <Text style={styles.reason}>{conflictReason}</Text> : null}
+        ) : null}
       </View>
       <BottomDrawer visible={mergeOpen} onClose={() => setMergeOpen(false)} dismissible={!merging}>
         <GiteaPrMergeSheetBody
@@ -102,7 +97,7 @@ export function GiteaPrDetailFooter({
           base={gitea.baseRef || 'main'}
           settings={gitea.merge ?? DEFAULT_GITEA_MERGE_SETTINGS}
           canMerge={canMerge}
-          reason={conflicting ? conflictReason : null}
+          reason={disabledReason}
           reviewedHeadSha={headSha}
           busy={merging}
           error={mergeError}
@@ -124,28 +119,15 @@ const stylesSheet = themedStyleSheet((colors) => ({
     paddingHorizontal: spacing.lg,
     gap: spacing.sm,
     backgroundColor: colors.bgBase,
-    borderTopWidth: 1,
-    borderTopColor: colors.separator
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderSubtle
   },
-  actionRow: { flexDirection: 'row', gap: spacing.sm },
-  secondary: {
-    flex: 1,
-    height: 48,
-    borderRadius: radii.control,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    backgroundColor: colors.bgRaised
-  },
-  actionLabel: { ...type.button, color: colors.textPrimary },
   mergedNote: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    minHeight: 40
+    minHeight: 48
   },
   reason: { ...type.footnote, color: colors.textSecondary, textAlign: 'center' },
   error: { ...type.footnote, color: colors.statusRed, textAlign: 'center' }

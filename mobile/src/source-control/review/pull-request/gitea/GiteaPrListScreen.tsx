@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FlatList, Pressable, Text, View } from 'react-native'
-import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ChevronLeft, RefreshCw } from 'lucide-react-native'
 import type {
@@ -8,8 +7,9 @@ import type {
   GiteaPrSummary
 } from '../../../../../../src/shared/source-control/gitea/gitea-pr-types'
 import { useHostClient } from '../../../../transport/connection/host-client-hooks'
+import { useWorkspaceRouteHandoff } from '../../../../navigation/workspace-route-handoff'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
-import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
+import { useMobileColors, useMobileColorScheme } from '../../../../theme/use-mobile-color-scheme'
 import { pressedStyle, radii, spacing, type } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { NavBar } from '../../../../components/nav-bar/NavBar'
@@ -28,6 +28,7 @@ import { statusColor } from '../../status/pr-sidebar-status-color'
 import { PrStateIcon } from '../../status/PrStateIcon'
 import { commentRelativeTime } from '../comments/pr-comment-relative-time'
 import { giteaPrListItemKey } from '../mobile-pr-sidebar-presentation'
+import { resolveGiteaLabelColors } from './gitea-label-color'
 import { useGiteaPrList } from './use-gitea-pr-list'
 
 const SEARCH_DEBOUNCE_MS = 250
@@ -47,7 +48,7 @@ export function GiteaPrListScreen({
 }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const router = useRouter()
+  const router = useWorkspaceRouteHandoff()
   const now = useNow(60_000)
   const { client } = useHostClient(hostId)
   const [state, setState] = useState<Exclude<GiteaPrListState, 'all'>>('open')
@@ -170,57 +171,7 @@ export function GiteaPrListScreen({
           }
           contentContainerStyle={styles.content}
           renderItem={({ item }) => (
-            <Pressable
-              style={({ pressed }) => [styles.row, pressed && pressedStyle]}
-              onPress={() => openDetail(item)}
-              accessibilityRole="button"
-              accessibilityLabel={`#${item.number} ${item.title}`}
-            >
-              <View style={styles.rowTop}>
-                <PrStateBadge pr={item} />
-                <Text style={styles.number}>#{item.number}</Text>
-                <Text style={styles.meta} numberOfLines={1}>
-                  {item.author ?? ''}
-                  {item.updatedAt
-                    ? ` · ${t('pullRequest.tab.updated', 'updated {{time}}', {
-                        time: commentRelativeTime(item.updatedAt, now, t)
-                      })}`
-                    : ''}
-                </Text>
-                {/* Gitea's list endpoint sends no additions or deletions, so a zero pair there is
-                    unknown, not an empty diff; the detail read carries the real counts. */}
-                {item.additions + item.deletions > 0 ? (
-                  <Text style={styles.stats}>
-                    <Text style={styles.additions}>+{item.additions}</Text>
-                    <Text style={styles.deletions}> −{item.deletions}</Text>
-                  </Text>
-                ) : null}
-              </View>
-              <Text style={styles.title} numberOfLines={2}>
-                {item.title}
-              </Text>
-              <MiddleEllipsisText
-                style={styles.refs}
-                text={`${item.headLabel ?? item.headRef} → ${item.baseRef}`}
-              />
-              {item.labels.length > 0 ? (
-                <View style={styles.labels}>
-                  {item.labels.slice(0, 4).map((label) => (
-                    <View
-                      key={label.name}
-                      style={[styles.label, { borderColor: `#${label.color}` }]}
-                    >
-                      <Text
-                        style={[styles.labelText, { color: `#${label.color}` }]}
-                        numberOfLines={1}
-                      >
-                        {label.name}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-            </Pressable>
+            <GiteaPrListItemRow item={item} now={now} onPress={() => openDetail(item)} />
           )}
           showsVerticalScrollIndicator={false}
           onEndReached={() => list.loadMore()}
@@ -230,6 +181,82 @@ export function GiteaPrListScreen({
         />
       )}
     </View>
+  )
+}
+
+function GiteaPrListItemRow({
+  item,
+  now,
+  onPress
+}: {
+  item: GiteaPrSummary
+  now: number
+  onPress: () => void
+}) {
+  const styles = useThemedStyles(stylesSheet)
+  const scheme = useMobileColorScheme()
+  const t = useMobileTranslation()
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && pressedStyle]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`#${item.number} ${item.title}`}
+    >
+      <View style={styles.rowTop}>
+        <PrStateBadge pr={item} />
+        <Text style={styles.number}>#{item.number}</Text>
+        <Text style={styles.meta} numberOfLines={1}>
+          {item.author ?? ''}
+          {item.updatedAt
+            ? ` · ${t('pullRequest.tab.updated', 'updated {{time}}', {
+                time: commentRelativeTime(item.updatedAt, now, t)
+              })}`
+            : ''}
+        </Text>
+        {/* Gitea's list endpoint sends no additions or deletions, so a zero pair there is
+            unknown, not an empty diff; the detail read carries the real counts. */}
+        {item.additions + item.deletions > 0 ? (
+          <Text style={styles.stats}>
+            <Text style={styles.additions}>+{item.additions}</Text>
+            <Text style={styles.deletions}> −{item.deletions}</Text>
+          </Text>
+        ) : null}
+      </View>
+      <Text style={styles.title} numberOfLines={2}>
+        {item.title}
+      </Text>
+      <MiddleEllipsisText
+        style={styles.refs}
+        text={`${item.headLabel ?? item.headRef} → ${item.baseRef}`}
+      />
+      {item.labels.length > 0 ? (
+        <View style={styles.labels}>
+          {item.labels.slice(0, 4).map((label) => {
+            const adapted = resolveGiteaLabelColors(label.color, scheme)
+            return (
+              <View
+                key={label.name}
+                style={[
+                  styles.label,
+                  adapted && {
+                    backgroundColor: adapted.backgroundColor,
+                    borderColor: adapted.borderColor
+                  }
+                ]}
+              >
+                <Text
+                  style={[styles.labelText, adapted && { color: adapted.textColor }]}
+                  numberOfLines={1}
+                >
+                  {label.name}
+                </Text>
+              </View>
+            )
+          })}
+        </View>
+      ) : null}
+    </Pressable>
   )
 }
 
@@ -282,9 +309,11 @@ const stylesSheet = themedStyleSheet((colors) => ({
     paddingHorizontal: spacing.sm,
     paddingVertical: 1,
     borderRadius: radii.pill,
-    borderWidth: 1
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.bgRaised
   },
-  labelText: { ...type.badge },
+  labelText: { ...type.badge, color: colors.textPrimary },
   loadMore: {
     minHeight: 44,
     alignItems: 'center',

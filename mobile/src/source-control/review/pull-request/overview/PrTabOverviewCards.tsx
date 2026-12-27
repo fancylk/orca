@@ -108,8 +108,8 @@ export function PrDescription({
   data,
   readOnly = false
 }: {
-  tab: MobilePrTab
-  data: PrSidebarData
+  tab?: MobilePrTab
+  data: Pick<PrSidebarData, 'details' | 'pr'>
   /** Gitea edits nothing from the phone in V1. */ readOnly?: boolean
 }) {
   const styles = useThemedStyles(prTabStylesSheet)
@@ -121,14 +121,15 @@ export function PrDescription({
   const failed =
     details != null && (isPrSidebarDetailsPlaceholder(details) || details.bodyUnavailable === true)
   const body = details && !failed ? details.body : ''
-  const editable = !readOnly && canEditPRTitle(data.pr.state) && details !== null && !failed
+  const editable =
+    !readOnly && tab !== undefined && canEditPRTitle(data.pr.state) && details !== null && !failed
   return (
     <View>
       <View style={styles.descriptionHeader}>
         <Text style={styles.sectionLabel}>
           {t('pullRequest.commentsSection.description', 'Description')}
         </Text>
-        {editable ? (
+        {editable && tab ? (
           <Pressable
             onPress={tab.openEditDescriptionSheet}
             hitSlop={8}

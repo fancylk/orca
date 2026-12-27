@@ -1,7 +1,6 @@
-import { useCallback, useMemo, useState } from 'react'
-import { ScrollView, View } from 'react-native'
-import { useRouter } from 'expo-router'
-import { ChevronLeft, ExternalLink } from 'lucide-react-native'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { RefreshControl, ScrollView, View, type HostInstance } from 'react-native'
+import { ChevronLeft, MoreHorizontal } from 'lucide-react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { PRCheckDetail } from '../../../../../../src/shared/github/checks/check-types'
@@ -9,22 +8,29 @@ import type { GiteaMergeMethod } from '../../../../../../src/shared/source-contr
 import { useHostClient } from '../../../../transport/connection/host-client-hooks'
 import { useHostQuery, readHostQueryLive } from '../../../../query/host-query'
 import { useWorkspaceExecutionHost } from '../../../../navigation/workspace-execution-host'
+import { useWorkspaceRouteHandoff } from '../../../../navigation/workspace-route-handoff'
 import { useBackClaim } from '../../../../navigation/use-back-claim'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { translate } from '../../../../i18n/mobile-i18n'
 import { spacing } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
+import { useMobileColors, useMobileColorScheme } from '../../../../theme/use-mobile-color-scheme'
 import { NavBar } from '../../../../components/nav-bar/NavBar'
 import { NavBarButton } from '../../../../components/nav-bar/NavBarButton'
+import { PullDownMenu } from '../../../../components/nav-bar/PullDownMenu'
+import { OptionPager, useOptionPager } from '../../../../components/bottom-drawer/BottomDrawer'
 import { MobileSegmentedControl } from '../../../../components/controls/MobileSegmentedControl'
+import type { ActionSheetAction } from '../../../../components/sheets/ActionSheetModal'
 import { GiteaPrDetailNotReady } from './GiteaPrDetailNotReady'
 import { openExternalLink } from '../../../../platform/external-links/external-link'
-import { triggerSelection } from '../../../../platform/haptics/haptics'
+import { useClipboardWriter } from '../../../../platform/clipboard/clipboard'
+import { triggerError, triggerSelection } from '../../../../platform/haptics/haptics'
 import { giteaChecksToPrChecks, giteaDetailsToPrInfo } from '../mobile-gitea-pr-adapter'
 import {
   giteaPrChecksQuery,
   giteaPrDetailsQuery,
-  normalizeGiteaSubmoduleKey
+  normalizeGiteaSubmoduleKey,
+  type GiteaPrSidebarDetails
 } from '../mobile-gitea-pr-queries'
 import { fetchMergeGiteaPr } from '../mobile-gitea-pr-rpc'
 import { GiteaPrOverview } from './GiteaPrDetailOverview'
@@ -45,11 +51,192 @@ type Segment = 'overview' | 'files'
 
 const NO_DETAILS = { number: 0, headSha: null, submodulePath: '' }
 
+function GiteaPrDetailMain({
+  details,
+  checks,
+  checksLoading,
+  checksIncomplete,
+  actionsUnavailable,
+  viewedScope,
+  segment,
+  filesMounted,
+  refreshing,
+  bottomInset,
+  onBack,
+  onSelectSegment,
+  onRefresh,
+  onOpenDiff,
+  onMerge
+}: {
+  details: GiteaPrSidebarDetails
+  checks: readonly PRCheckDetail[]
+  checksLoading: boolean
+  checksIncomplete: boolean
+  actionsUnavailable: boolean
+  viewedScope: GiteaViewedScope | null
+  segment: Segment
+  filesMounted: boolean
+  refreshing: boolean
+  bottomInset: number
+  onBack: () => void
+  onSelectSegment: (value: Segment) => void
+  onRefresh: () => void
+  onOpenDiff: (filePath: string) => void
+  onMerge: (
+    method: GiteaMergeMethod,
+    reviewedHeadSha: string | null
+  ) => Promise<{ ok: true } | { ok: false; error: string }>
+}) {
+  const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
+  const colorScheme = useMobileColorScheme()
+  const t = useMobileTranslation()
+  const clipboard = useClipboardWriter()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const moreRef = useRef<HostInstance>(null)
+  const { gitea, files } = details
+  const pr = giteaDetailsToPrInfo(gitea)
+  const open = pr.state === 'open'
+  const conflicting = pr.mergeable === 'CONFLICTING'
+  const headSha = gitea.headSha ?? null
+  const overviewGrouped = segment === 'overview'
+  const switchOnGrey = overviewGrouped && colorScheme === 'light'
+  const menuGroups: ActionSheetAction[][] = [
+    ...(gitea.url
+      ? [
+          [
+            {
+              id: 'openOnGitea',
+              label: t('pullRequest.menu.openOnGitea', 'Open on Gitea'),
+              closeBeforePress: true,
+              onPress: () => openExternalLink(gitea.url)
+            },
+            {
+              id: 'copyLink',
+              label: copied
+                ? t('pullRequest.menu.copied', 'Copied')
+                : t('pullRequest.menu.copyLink', 'Copy link'),
+              onPress: () => {
+                void clipboard.writeText(gitea.url).then(
+                  () => setCopied(true),
+                  () => triggerError()
+                )
+              }
+            }
+          ]
+        ]
+      : []),
+    [
+      {
+        id: 'refresh',
+        label: t('pullRequest.menu.refresh', 'Refresh'),
+        closeBeforePress: true,
+        onPress: onRefresh
+      }
+    ]
+  ]
+
+  return (
+    <View style={[styles.container, overviewGrouped && styles.containerGrouped]}>
+      <SafeAreaView edges={['top']} style={overviewGrouped && styles.containerGrouped}>
+        <NavBar
+          grouped={overviewGrouped}
+          refreshing={refreshing}
+          leading={
+            <NavBarButton
+              icon={ChevronLeft}
+              onPress={onBack}
+              accessibilityLabel={t('common.back', 'Back')}
+            />
+          }
+          title={`#${gitea.number}`}
+          subtitle={`${gitea.repo.owner}/${gitea.repo.repo}`}
+          trailing={
+            <>
+              <NavBarButton
+                ref={moreRef}
+                icon={MoreHorizontal}
+                onPress={() => {
+                  setCopied(false)
+                  setMenuOpen(true)
+                }}
+                active={menuOpen}
+                accessibilityLabel={t('pullRequest.tab.moreActions', 'More pull request actions')}
+              />
+              <PullDownMenu
+                visible={menuOpen}
+                anchorRef={moreRef}
+                groups={menuGroups}
+                onClose={() => setMenuOpen(false)}
+              />
+            </>
+          }
+        />
+      </SafeAreaView>
+      <MobileSegmentedControl
+        segments={[
+          { value: 'overview', label: t('pullRequest.gitea.overviewTab', 'Overview') },
+          { value: 'files', label: t('pullRequest.gitea.filesTab', 'Files') }
+        ]}
+        selected={segment}
+        onSelect={onSelectSegment}
+        fill
+        tabs
+        onSheet={switchOnGrey}
+        style={[styles.segments, switchOnGrey && styles.segmentsOnGrey]}
+      />
+      <ScrollView
+        style={[styles.scroll, segment !== 'overview' && styles.hidden]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(bottomInset, spacing.lg) + 96 }
+        ]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.textSecondary}
+          />
+        }
+      >
+        <GiteaPrOverview
+          details={details}
+          checks={checks}
+          checksLoading={checksLoading}
+          checksIncomplete={checksIncomplete}
+          actionsUnavailable={actionsUnavailable}
+        />
+      </ScrollView>
+      {filesMounted || segment === 'files' ? (
+        <View style={[styles.filesArea, segment !== 'files' && styles.hidden]}>
+          <GiteaPrFilesList
+            files={files}
+            incomplete={details.filesIncomplete}
+            viewedScope={viewedScope}
+            onOpenFile={(file) => onOpenDiff(file.path)}
+            contentBottomPadding={Math.max(bottomInset, spacing.lg) + 96}
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+          />
+        </View>
+      ) : null}
+      <GiteaPrDetailFooter
+        gitea={gitea}
+        open={open}
+        conflicting={conflicting}
+        headSha={headSha}
+        bottomInset={bottomInset}
+        onMerge={onMerge}
+      />
+    </View>
+  )
+}
+
 /** A pull request read in full: header, checks, labels and description, then its files and diffs. */
 export function GiteaPrDetailScreen({ hostId, worktreeId, submodulePath, number }: Props) {
-  const styles = useThemedStyles(stylesSheet)
-  const t = useMobileTranslation()
-  const router = useRouter()
+  const router = useWorkspaceRouteHandoff()
   const insets = useSafeAreaInsets()
   const queryClient = useQueryClient()
   const { client } = useHostClient(hostId)
@@ -83,7 +270,10 @@ export function GiteaPrDetailScreen({ hostId, worktreeId, submodulePath, number 
     enabled: connected && details !== undefined
   })
   const [segment, setSegment] = useState<Segment>('overview')
+  const [filesMounted, setFilesMounted] = useState(false)
   const [diffFile, setDiffFile] = useState<string | null>(null)
+  const diffPager = useOptionPager<'diff'>()
+  const [refreshing, setRefreshing] = useState(false)
   const viewedScope: GiteaViewedScope | null =
     details && headSha ? { hostId, repo: details.gitea.repo, number, headSha } : null
   const { viewed, setViewed } = useGiteaViewedFiles(viewedScope)
@@ -94,21 +284,31 @@ export function GiteaPrDetailScreen({ hostId, worktreeId, submodulePath, number 
         : (details?.checks ?? []),
     [checksQuery.data, details?.checks]
   )
+  const openDiff = useCallback(
+    (filePath: string) => {
+      setDiffFile(filePath)
+      diffPager.open('diff')
+    },
+    [diffPager]
+  )
+  const closeDiff = useCallback(() => {
+    diffPager.closeThen(() => setDiffFile(null))
+  }, [diffPager])
   const back = useCallback(() => {
-    if (diffFile !== null) {
-      setDiffFile(null)
+    if (diffPager.page === 'diff') {
+      closeDiff()
     } else {
       router.back()
     }
-  }, [diffFile, router])
-  // The stack pops by itself; only the diff shown in place of the overview needs Back to answer to.
+  }, [closeDiff, diffPager.page, router])
+  // The stack pops by itself; only the pushed diff pane needs Back to return to Files.
   useBackClaim(
-    diffFile === null
-      ? null
-      : () => {
-          setDiffFile(null)
+    diffPager.page === 'diff'
+      ? () => {
+          closeDiff()
           return true
         }
+      : null
   )
   const live = useCallback(async () => {
     if (!client) {
@@ -124,6 +324,14 @@ export function GiteaPrDetailScreen({ hostId, worktreeId, submodulePath, number 
       }).catch(() => undefined)
     ])
   }, [checksInput, client, detailsInput, hostId, queryClient, target])
+  const refresh = useCallback(async () => {
+    setRefreshing(true)
+    try {
+      await live()
+    } finally {
+      setRefreshing(false)
+    }
+  }, [live])
   const merge = useCallback(
     async (
       method: GiteaMergeMethod,
@@ -154,26 +362,6 @@ export function GiteaPrDetailScreen({ hostId, worktreeId, submodulePath, number 
     [client, live, normalizedSubmodule, number, worktreeId]
   )
 
-  if (diffFile && details) {
-    return (
-      <View style={styles.container}>
-        <GiteaPrDetailDiffPane
-          hostId={hostId}
-          client={client}
-          worktreeId={worktreeId}
-          submodulePath={normalizedSubmodule}
-          filePath={diffFile}
-          details={details}
-          viewed={viewed}
-          setViewed={setViewed}
-          bottomInset={insets.bottom}
-          onBack={() => setDiffFile(null)}
-          onChangeFile={setDiffFile}
-        />
-      </View>
-    )
-  }
-
   if (!details) {
     return (
       <GiteaPrDetailNotReady
@@ -183,89 +371,64 @@ export function GiteaPrDetailScreen({ hostId, worktreeId, submodulePath, number 
       />
     )
   }
-  const { gitea, files } = details
-  const pr = giteaDetailsToPrInfo(gitea)
-  const open = pr.state === 'open'
-  const conflicting = pr.mergeable === 'CONFLICTING'
+
   return (
-    <View style={styles.container}>
-      <SafeAreaView edges={['top']}>
-        <NavBar
-          leading={
-            <NavBarButton
-              icon={ChevronLeft}
-              onPress={back}
-              accessibilityLabel={t('common.back', 'Back')}
-            />
-          }
-          title={`#${gitea.number}`}
-          subtitle={`${gitea.repo.owner}/${gitea.repo.repo}`}
-          trailing={
-            <NavBarButton
-              icon={ExternalLink}
-              onPress={() => gitea.url && openExternalLink(gitea.url)}
-              accessibilityLabel={t('pullRequest.gitea.openInBrowser', 'Open in browser')}
-            />
-          }
+    <OptionPager
+      fill
+      pager={diffPager}
+      main={
+        <GiteaPrDetailMain
+          details={details}
+          checks={checks}
+          checksLoading={checksQuery.isFetching && checks.length === 0}
+          checksIncomplete={checksQuery.data?.incomplete ?? false}
+          actionsUnavailable={checksQuery.data?.actionsUnavailable ?? false}
+          viewedScope={viewedScope}
+          segment={segment}
+          filesMounted={filesMounted}
+          refreshing={refreshing}
+          bottomInset={insets.bottom}
+          onBack={back}
+          onSelectSegment={(value) => {
+            triggerSelection()
+            if (value === 'files') {
+              setFilesMounted(true)
+            }
+            setSegment(value)
+          }}
+          onRefresh={() => void refresh()}
+          onOpenDiff={openDiff}
+          onMerge={merge}
         />
-      </SafeAreaView>
-      <MobileSegmentedControl
-        segments={[
-          { value: 'overview', label: t('pullRequest.gitea.overviewTab', 'Overview') },
-          { value: 'files', label: t('pullRequest.gitea.filesTab', 'Files') }
-        ]}
-        selected={segment}
-        onSelect={(value) => {
-          triggerSelection()
-          setSegment(value)
-        }}
-        fill
-        style={styles.segments}
-      />
-      {segment === 'files' ? (
-        <View style={styles.filesArea}>
-          <GiteaPrFilesList
-            files={files}
-            incomplete={details.filesIncomplete}
-            viewedScope={viewedScope}
-            onOpenFile={(file) => setDiffFile(file.path)}
-            contentBottomPadding={Math.max(insets.bottom, spacing.lg) + 96}
-          />
-        </View>
-      ) : (
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={[
-            styles.content,
-            { paddingBottom: Math.max(insets.bottom, spacing.lg) + 96 }
-          ]}
-          showsVerticalScrollIndicator={false}
-        >
-          <GiteaPrOverview
+      }
+      page={
+        diffPager.page === 'diff' && diffFile ? (
+          <GiteaPrDetailDiffPane
+            hostId={hostId}
+            client={client}
+            worktreeId={worktreeId}
+            submodulePath={normalizedSubmodule}
+            filePath={diffFile}
             details={details}
-            checks={checks}
-            checksLoading={checksQuery.isFetching && checks.length === 0}
-            checksIncomplete={checksQuery.data?.incomplete ?? false}
-            actionsUnavailable={checksQuery.data?.actionsUnavailable ?? false}
+            viewed={viewed}
+            setViewed={setViewed}
+            bottomInset={insets.bottom}
+            onBack={closeDiff}
+            onChangeFile={setDiffFile}
           />
-        </ScrollView>
-      )}
-      <GiteaPrDetailFooter
-        gitea={gitea}
-        open={open}
-        conflicting={conflicting}
-        headSha={headSha}
-        bottomInset={insets.bottom}
-        onMerge={merge}
-      />
-    </View>
+        ) : null
+      }
+    />
   )
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
   container: { flex: 1, backgroundColor: colors.bgBase },
+  containerGrouped: { backgroundColor: colors.groupedPage },
   segments: { marginHorizontal: spacing.lg, marginTop: spacing.sm },
+  segmentsOnGrey: { backgroundColor: colors.sheetGroup },
   scroll: { flex: 1 },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.md },
-  filesArea: { flex: 1, paddingHorizontal: spacing.sm }
+  filesArea: { flex: 1, paddingHorizontal: spacing.sm },
+  hidden: { display: 'none' }
 }))

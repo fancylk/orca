@@ -7,6 +7,7 @@ import type {
   GitLabAssignableUser,
   GitLabMRApprovalState
 } from '../../../../../../src/shared/gitlab/gitlab-types'
+import type { GiteaPrReviewSummary } from '../../../../../../src/shared/source-control/gitea/gitea-pr-types'
 import { groupPRComments } from '../../../../../../src/shared/source-control/review-comments/pr-comment-groups'
 import { isBotPRComment } from '../../../../../../src/shared/source-control/review-comments/pr-comment-audience'
 import type { Translate } from '../../../../i18n/mobile-i18n'
@@ -36,7 +37,57 @@ type GateInput = {
   checksError: string | null
   gitlabApprovalState?: GitLabMRApprovalState | null
   gitlabReviewers?: GitLabAssignableUser[] | null
+  giteaReview?: GiteaPrReviewSummary | null
   botAuthorOverrides?: ReadonlySet<string>
+}
+
+export function buildGiteaApprovalsGate(review: GiteaPrReviewSummary, t: Translate): PrGateRow {
+  const base = { key: 'approvals', target: null } as const
+  if (review.decision === 'changes_requested' || review.changesRequestedBy.length > 0) {
+    return {
+      ...base,
+      tone: 'blocking',
+      title: t('pullRequest.gates.changesRequested', 'Changes requested'),
+      subtitle:
+        review.changesRequestedBy.length > 0
+          ? t('pullRequest.gates.requestedChangesBy', '{{logins}} requested changes', {
+              logins: review.changesRequestedBy.join(', ')
+            })
+          : null
+    }
+  }
+  const parts: string[] = []
+  if (review.approvedBy.length > 0) {
+    parts.push(
+      t('pullRequest.gates.approvedBy', '{{logins}} approved', {
+        logins: review.approvedBy.join(', ')
+      })
+    )
+  }
+  if (review.requestedReviewers.length > 0) {
+    parts.push(
+      t('pullRequest.gates.reviewRequestedFrom', '{{logins}} requested', {
+        logins: review.requestedReviewers.join(', ')
+      })
+    )
+  } else if (review.decision === 'review_required') {
+    parts.push(t('pullRequest.gates.reviewRequired', 'Review required'))
+  }
+  const title =
+    review.approvedBy.length === 0
+      ? t('pullRequest.gates.noApprovals', 'No approvals yet')
+      : review.approvedBy.length === 1
+        ? t('pullRequest.gates.approvals_one', '{{count}} approval', { count: 1 })
+        : t('pullRequest.gates.approvals_other', '{{count}} approvals', {
+            count: review.approvedBy.length
+          })
+  const tone: PrGateTone =
+    review.decision === 'review_required' || review.requestedReviewers.length > 0
+      ? 'waiting'
+      : review.approvedBy.length > 0 || review.decision === 'approved'
+        ? 'passed'
+        : 'idle'
+  return { ...base, tone, title, subtitle: parts.length > 0 ? parts.join(' · ') : null }
 }
 
 export function buildPrGateRows(input: GateInput, t: Translate): PrGateRow[] {
@@ -45,10 +96,11 @@ export function buildPrGateRows(input: GateInput, t: Translate): PrGateRow[] {
   // Null details means still loading; a placeholder means the read failed.
   const detailsLoading = input.details === null
   const provider = input.provider ?? 'github'
-  // Gitea V1 reads no comments and edits no reviewers, so only checks and conflicts can gate a merge.
+  // Gitea V1 reads no comments and edits no reviewers; reuse already-fetched review data for a read-only approvals gate.
   if (provider === 'gitea') {
     return [
       checksGate(input, t),
+      ...(input.giteaReview ? [buildGiteaApprovalsGate(input.giteaReview, t)] : []),
       buildPrConflictsGate(input.pr, details?.item.baseRefName ?? null, provider, t)
     ]
   }

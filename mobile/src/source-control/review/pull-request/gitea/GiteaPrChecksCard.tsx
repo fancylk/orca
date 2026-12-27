@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import {
+  ArrowUpRight,
   ChevronDown,
-  ChevronUp,
   CircleCheck,
   CircleDashed,
   CircleMinus,
@@ -15,21 +15,17 @@ import { sortChecksBySeverity } from '../../../../../../src/shared/source-contro
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import type { Translate } from '../../../../i18n/mobile-i18n'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
-import {
-  pressedStyle,
-  radii,
-  spacing,
-  type,
-  type MobilePalette
-} from '../../../../theme/mobile-theme'
+import { pressedStyle, spacing, type, type MobilePalette } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
+import { DisclosureChevron } from '../../../../components/list/DisclosureChevron'
+import { LIST_LEADING_INSET, ListRow } from '../../../../components/list/ListGroup'
 import { openExternalLink } from '../../../../platform/external-links/external-link'
 import { triggerSelection } from '../../../../platform/haptics/haptics'
 import { checkOutcome } from '../checks/pr-checks-presentation'
 
 type Summary = { Icon: LucideIcon; color: string; text: string }
 
-/** The Overview's checks card: one summary line that opens the sorted list, with the read's gaps said aloud. */
+/** Expandable checks gate row designed to live inside a native ListGroup alongside Approvals and Conflicts. */
 export function GiteaPrChecksCard({
   checks,
   loading,
@@ -48,26 +44,20 @@ export function GiteaPrChecksCard({
   const sorted = useMemo(() => sortChecksBySeverity([...checks]), [checks])
   const summary = useMemo(() => checksSummary(sorted, colors, t), [sorted, colors, t])
   return (
-    <Pressable
-      style={({ pressed }) => [styles.card, pressed && pressedStyle]}
-      onPress={() => {
-        triggerSelection()
-        setOpen((value) => !value)
-      }}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-    >
-      <View style={styles.cardRow}>
-        <summary.Icon size={18} color={summary.color} strokeWidth={2.2} />
-        <Text style={[styles.cardTitle, { color: summary.color }]} numberOfLines={1}>
-          {summary.text}
-        </Text>
-        {open ? (
-          <ChevronUp size={16} color={colors.textSecondary} strokeWidth={2.2} />
-        ) : (
-          <ChevronDown size={16} color={colors.textSecondary} strokeWidth={2.2} />
-        )}
-      </View>
+    <View>
+      <ListRow
+        title={summary.text}
+        leading={<summary.Icon size={20} color={summary.color} strokeWidth={2} />}
+        accessory={
+          <DisclosureChevron expanded={open} collapsedDeg={0} expandedDeg={180}>
+            <ChevronDown size={16} color={colors.textMuted} strokeWidth={2.2} />
+          </DisclosureChevron>
+        }
+        onPress={() => {
+          triggerSelection()
+          setOpen((value) => !value)
+        }}
+      />
       {open ? (
         <View style={styles.list}>
           {loading && sorted.length === 0 ? (
@@ -96,7 +86,7 @@ export function GiteaPrChecksCard({
           ) : null}
         </View>
       ) : null}
-    </Pressable>
+    </View>
   )
 }
 
@@ -194,6 +184,7 @@ function GiteaCheckRow({ check }: { check: PRCheckDetail }) {
       {check.startedAt && check.completedAt ? (
         <Text style={styles.muted}>{durationLabel(check.startedAt, check.completedAt)}</Text>
       ) : null}
+      {url ? <ArrowUpRight size={14} color={colors.textMuted} strokeWidth={2} /> : null}
     </Pressable>
   )
 }
@@ -210,15 +201,12 @@ function durationLabel(start: string, end: string): string {
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
-  card: {
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radii.surface,
-    backgroundColor: colors.bgRaised
+  list: {
+    gap: spacing.xs,
+    paddingLeft: LIST_LEADING_INSET,
+    paddingRight: spacing.lg,
+    paddingBottom: spacing.md
   },
-  cardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  cardTitle: { ...type.rowTitle, flex: 1 },
-  list: { gap: spacing.xs, marginTop: spacing.xs },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
   checkName: { ...type.rowSubtitle, color: colors.textPrimary, flex: 1 },
   muted: { ...type.footnote, color: colors.textMuted }

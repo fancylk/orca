@@ -101,7 +101,13 @@ export const mobilePrSidebarStylesSheet = themedStyleSheet((colors) => ({
     paddingVertical: 2,
     borderRadius: radii.pill,
     borderWidth: 1,
+    borderColor: colors.borderSubtle,
     backgroundColor: colors.bgRaised
   },
-  labelPillText: { fontSize: typography.metaSize, lineHeight: 17, fontWeight: '600' }
+  labelPillText: {
+    fontSize: typography.metaSize,
+    lineHeight: 17,
+    fontWeight: '600',
+    color: colors.textPrimary
+  }
 }))

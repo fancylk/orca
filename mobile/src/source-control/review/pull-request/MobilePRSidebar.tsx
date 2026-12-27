@@ -7,6 +7,7 @@ import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import type { PrSidebarData } from './mobile-pr-sidebar-state'
 import { isPrSidebarDetailsPlaceholder } from './mobile-pr-sidebar-state'
 import {
+  nextDockPrSidebarScreenOnBack,
   prSidebarRenderBranch,
   shouldShowGiteaAllPullRequestsEntry
 } from './mobile-pr-sidebar-presentation'
@@ -279,6 +280,7 @@ function PrTabSections({
           checksError: data.checksError,
           gitlabApprovalState: data.gitlabApprovalState,
           gitlabReviewers: data.gitlabReviewers,
+          giteaReview: data.gitea?.review ?? null,
           botAuthorOverrides: tab.botAuthorOverrides
         },
         t
@@ -439,7 +441,7 @@ export function MobilePRSidebar({ onRetry, bottomInset = 0, ...input }: SidebarP
   useBackClaim(
     screen
       ? () => {
-          setScreen(null)
+          setScreen((current) => (current ? nextDockPrSidebarScreenOnBack(current) : null))
           return true
         }
       : null
