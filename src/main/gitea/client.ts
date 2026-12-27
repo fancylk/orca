@@ -5,6 +5,7 @@ import {
   type RawGiteaCombinedStatus,
   type RawGiteaPullRequest
 } from './pull-request-mappers'
+import { findPullRequestByHeadFilter } from './pull-request-head-filter'
 import { matchesBranch } from './pull-request-head-ownership'
 import {
   findVisibleBranchPullRequest,
@@ -53,10 +54,7 @@ function giteaPullRequestScanKey(repo: GiteaRepoRef, baseUrl: string): string {
 
 /** Invalidate after creation so card refreshes cannot reuse a cached miss. */
 export async function invalidateGiteaPullRequestScanForRepo(repo: GiteaRepoRef): Promise<void> {
-  const repoKey = giteaPullRequestScanKey(repo, await giteaApiBaseUrlForRepo(repo))
-  for (const suffix of ['', '::strict', '::open', '::open::strict']) {
-    invalidateGiteaPullRequestScan(`${repoKey}${suffix}`)
-  }
+  invalidateGiteaPullRequestScan(giteaPullRequestScanKey(repo, await giteaApiBaseUrlForRepo(repo)))
 }
 
 async function getCommitStatus(
@@ -111,8 +109,8 @@ async function findPullRequestByHead(
   })
   // Servers without the filter ignore `head`. An empty list is authoritative either way.
   const first = list[0]
-  // A recent comment on an old merge can push the open PR past the one-item limit.
-  if (first?.merged) {
+  // A recent comment on an old merged or closed PR can push the open PR past the one-item limit.
+  if (first && (first.merged || first.state?.trim().toLowerCase() === 'closed')) {
     return undefined
   }
   return first === undefined ? null : matchesBranch(first, branch) ? first : undefined
@@ -375,13 +373,22 @@ export async function getGiteaPullRequestForBranch(
       connectionId,
       options
     })
-  const byHead =
-    creationBase && branchName
-      ? await findPullRequestByHead(apiBase, pullsPath, branchName)
-      : undefined
-  // A stranger's fork PR can hide this branch's own one behind the one-item limit.
-  const direct = byHead ? await findVisible([byHead]) : byHead
   const scanKey = giteaPullRequestScanKey(repo, apiBase)
+  const findByHeadFilter = () =>
+    findPullRequestByHeadFilter(
+      { apiBase, pullsPath, scanKey, branchName },
+      linkedPRNumber,
+      findVisible
+    )
+  let direct: RawGiteaPullRequest | null | undefined
+  if (branchName && creationBase) {
+    const byHead = await findPullRequestByHead(apiBase, pullsPath, branchName)
+    // A stranger's fork PR can hide this branch's own one behind the one-item limit.
+    direct = byHead ? await findVisible([byHead]) : byHead
+  } else if (branchName && (options.active || options.userRefresh)) {
+    // Background cards share the one bounded scan instead of sending a request per branch.
+    direct = await findByHeadFilter()
+  }
   const scan =
     branchName && direct === undefined
       ? await scanRepoPullRequests(apiBase, pullsPath, scanKey, 'all', throwOnFailure)
@@ -402,20 +409,26 @@ export async function getGiteaPullRequestForBranch(
       return normalizePullRequest(repo, linked)
     }
   }
-  if (scan?.status === 'capped' && branchName && raw === undefined) {
-    return findCappedScanPullRequest({
-      repo,
-      apiBase,
-      pullsPath,
-      scanKey,
-      repoPath,
-      branchName,
-      connectionId,
-      options,
-      creationBase,
-      throwOnFailure,
-      findVisible
-    })
+  if (scan?.status === 'capped' && raw === undefined) {
+    const beyondScan = await findByHeadFilter()
+    if (beyondScan !== undefined) {
+      return beyondScan ? resolveNormalizedPullRequest(repo, beyondScan, creationBase) : null
+    }
+    if (branchName) {
+      return findCappedScanPullRequest({
+        repo,
+        apiBase,
+        pullsPath,
+        scanKey,
+        repoPath,
+        branchName,
+        connectionId,
+        options,
+        creationBase,
+        throwOnFailure,
+        findVisible
+      })
+    }
   }
   if (throwOnFailure && raw === undefined && scan && scan.status === 'failed') {
     throw new Error('Gitea pull request scan is incomplete')
