@@ -10,6 +10,7 @@ import {
   writeMirroredStorage
 } from '../../storage/mirrored-storage-keys'
 import {
+  isGiteaPrViewedKeyForHost,
   isHostWorkspaceStorageKey,
   isPageStorageKeyForRoute,
   pageStorageEntriesForInit,
@@ -123,7 +124,9 @@ export function usePageHostSnapshot(
 
   const readWorkspaceKey = useCallback(
     async (key: string): Promise<string | null> => {
-      if (!hostArea || !isHostWorkspaceStorageKey(key, hostId)) {
+      const workspace = hostArea && isHostWorkspaceStorageKey(key, hostId)
+      // Viewed-file memory carries its head SHA, so it is read on demand rather than primed by init.
+      if (!workspace && !isGiteaPrViewedKeyForHost(key, hostId)) {
         throw new Error('this page may not read that key')
       }
       // Update the map before async persistence so init sees shell-side writes immediately.

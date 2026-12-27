@@ -66,6 +66,16 @@ describe('the workspace a route names', () => {
 })
 
 describe('the allowlist narrowed to one session', () => {
+  it('admits the Gitea viewed memory of the page host, on either PR route', () => {
+    // Its head SHA is inside the key, so a page reads it on demand instead of receiving it in init.
+    const key = 'orca.gitea.pr.viewed.v1:host-1:gitea.example/team/repo:101:a1b2c3'
+    expect(isPageStorageKey(key)).toBe(true)
+    expect(isPageStorageKeyForRoute(key, 'host-1', '/h/host-1/pr/detail')).toBe(true)
+    expect(isPageStorageKeyForRoute(key, 'host-1', '/h/host-1/source-control/wt-1')).toBe(true)
+    // A page may not remember another computer's PRs even though the shape admits it.
+    expect(isPageStorageKeyForRoute(key, 'host-2', '/h/host-2/pr/detail')).toBe(false)
+  })
+
   it("refuses another host's pinned list, which the shape check alone admits", () => {
     expect(isPageStorageKey('orca:pins:host-2')).toBe(true)
     expect(isPageStorageKeyForRoute('orca:pins:host-2', 'host-1', SESSION_ROUTE)).toBe(false)

@@ -275,12 +275,12 @@ bootstrapShellPage({
       session.host?.id ?? '',
       session.route?.pathname ?? '',
       session.storageOversize,
-      session.ownsHostArea
-        ? async (key) =>
-            storageReadResultSchema.parse(
-              (await client.callNativeVerb('native.storage.read', { key })).result
-            ).value
-        : null
+      session.ownsHostArea,
+      // Always available: the shell allowlist decides which keys a route may read (Gitea viewed keys included).
+      async (key) =>
+        storageReadResultSchema.parse(
+          (await client.callNativeVerb('native.storage.read', { key })).result
+        ).value
     )
     // The shell's target or the top of a rebuilt stack paints first, so that is the screen to preload and restore.
     const route = bootRoute(

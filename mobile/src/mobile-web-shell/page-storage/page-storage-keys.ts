@@ -17,6 +17,12 @@
  */
 const CLOSED_BOT_GROUP_THREADS_PREFIX = 'orca:closedBotGroupThreads:'
 
+/**
+ * Viewed-file memory of one Gitea PR head: `orca.gitea.pr.viewed.v1:<hostId>:<host>/<owner>/<repo>:<PR>:<headSha>`.
+ * The host id after the prefix scopes it, so a page only remembers PRs of the host it was opened for.
+ */
+export const GITEA_PR_VIEWED_KEY_PREFIX = 'orca.gitea.pr.viewed.v1:'
+
 export const TERMINAL_SHORTCUT_STORAGE_KEYS = [
   'orca:terminal-accessory-layout',
   'orca:custom-accessory-keys'
@@ -139,6 +145,7 @@ export const PAGE_STORAGE_KEY_PREFIXES = [
   'orca:nativeChatTabs:',
   'orca:terminalLiveInputDisabled:',
   'orca:terminalDrafts:',
+  GITEA_PR_VIEWED_KEY_PREFIX,
   CLOSED_BOT_GROUP_THREADS_PREFIX
 ] as const
 
@@ -204,6 +211,20 @@ export function closedBotGroupThreadsStorageKey(hostId: string, groupId: string)
   return workspaceScopedKey(CLOSED_BOT_GROUP_THREADS_PREFIX, hostId, groupId)
 }
 
+/**
+ * The Gitea viewed key of one host. Its head SHA is inside the key, so the shell cannot prime it by
+ * route; pages read it on demand from the host's store instead.
+ */
+export function isGiteaPrViewedKeyForHost(key: string, hostId: string): boolean {
+  if (hostId === '') {
+    return false
+  }
+  return [hostId, encodeURIComponent(hostId)].some((scope) => {
+    const prefix = `${GITEA_PR_VIEWED_KEY_PREFIX}${scope}:`
+    return key.startsWith(prefix) && key.length > prefix.length
+  })
+}
+
 // Host-area pages may access any workspace or group here; encoded host ids contain no colon, preventing cross-host prefix matches.
 export function isHostWorkspaceStorageKey(key: string, hostId: string): boolean {
   const scope = `${encodeURIComponent(hostId)}:`
@@ -242,6 +263,7 @@ export function isPageStorageKeyForRoute(
   return (
     key.length <= PAGE_STORAGE_MAX_KEY_CHARS &&
     (pageStorageKeysForRoute(hostId, routePathname).includes(key) ||
+      isGiteaPrViewedKeyForHost(key, hostId) ||
       (hostArea && isHostWorkspaceStorageKey(key, hostId)))
   )
 }

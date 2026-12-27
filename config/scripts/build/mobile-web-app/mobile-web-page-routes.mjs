@@ -90,7 +90,8 @@ const DECLARED_PAGE_ROUTES = [
   {
     pathname: '/h/[hostId]/source-control/[worktreeId]',
     grants: ['navigate', 'storage', 'externalLink', 'haptics', 'native.clipboard.write'],
-    optionalGrants: [DEVICE_STORE_GRANT]
+    // Gitea viewed-file keys carry their head SHA, so the page reads them on demand from the host store.
+    optionalGrants: [DEVICE_STORE_GRANT, 'native.storage.read']
   },
   // Review grants cover Back/native-session navigation, shared layout, PR links and copy-notes.
   // Match hub grants so both directions stay in-document under opening session’s capabilities; census detects future mismatch.

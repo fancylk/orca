@@ -1,5 +1,6 @@
 import {
   TERMINAL_SETTINGS_STORAGE_KEYS,
+  isGiteaPrViewedKeyForHost,
   isHostWorkspaceStorageKey,
   isPageStorageKeyForRoute,
   PAGE_STORAGE_MAX_VALUE_CHARS
@@ -37,8 +38,10 @@ let write: PageStorageWriter = () => false
 let oversizeKeys: ReadonlySet<string> = new Set()
 let hostId = ''
 let routePathname = ''
-// Host-area pages read workspace-scoped keys on demand and may write them across this host’s workspaces.
-let readWorkspaceKey: ((key: string) => Promise<string | null>) | null = null
+let hostArea = false
+// Host-area pages read workspace-scoped keys on demand; Gitea viewed keys are read on demand too,
+// because their head SHA is not known when init is built.
+let readHostKey: ((key: string) => Promise<string | null>) | null = null
 
 export function publishPageStorage(
   entries: Readonly<Record<string, string>>,
@@ -46,7 +49,8 @@ export function publishPageStorage(
   forHostId: string,
   forRoutePathname: string,
   forOversizeKeys: readonly string[] = [],
-  forWorkspaceKeyReader: ((key: string) => Promise<string | null>) | null = null
+  forHostArea = false,
+  forHostKeyReader: ((key: string) => Promise<string | null>) | null = null
 ): void {
   values.clear()
   oversizeKeys = new Set(forOversizeKeys)
@@ -56,7 +60,8 @@ export function publishPageStorage(
   write = writer
   hostId = forHostId
   routePathname = forRoutePathname
-  readWorkspaceKey = forWorkspaceKeyReader
+  hostArea = forHostArea
+  readHostKey = forHostKeyReader
 }
 
 /** Apply native terminal settings without replacing page-owned drafts or pending journals. */
@@ -82,14 +87,16 @@ export function refreshPageTerminalSettings(
 }
 
 function getItem(key: string): Promise<string | null> {
-  return readWorkspaceKey !== null && isHostWorkspaceStorageKey(key, hostId)
-    ? readWorkspaceKey(key)
-    : Promise.resolve(values.get(key) ?? null)
+  const reader = readHostKey
+  const readOnDemand =
+    reader !== null &&
+    ((hostArea && isHostWorkspaceStorageKey(key, hostId)) || isGiteaPrViewedKeyForHost(key, hostId))
+  return readOnDemand ? reader(key) : Promise.resolve(values.get(key) ?? null)
 }
 
 // Never keep refused writes locally; an app-invisible cache value would make a pin appear persisted only to this document.
 function accept(key: string, value: string | null): PageStorageRefusal | null {
-  if (!isPageStorageKeyForRoute(key, hostId, routePathname, readWorkspaceKey !== null)) {
+  if (!isPageStorageKeyForRoute(key, hostId, routePathname, hostArea)) {
     return 'not-allowed'
   }
   // Use the envelope’s bound so cached values cannot exceed what the shell will write.
