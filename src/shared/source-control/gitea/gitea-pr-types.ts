@@ -32,6 +32,23 @@ export type GiteaPrLabel = { name: string; color: string; description?: string }
 /** The repository a PR belongs to; the phone keys its viewed-file memory by these. */
 export type GiteaPrRepo = { host: string; owner: string; repo: string }
 
+export type GiteaWorkspaceRepoProvider = 'gitea' | 'other' | 'none'
+
+/** A workspace root or submodule entry returned to phones; never carries server URLs or credentials. */
+export type GiteaWorkspaceRepo = {
+  /** null for the workspace root repository; forward-slash relative path for a submodule. */
+  submodulePath: string | null
+  displayName: string
+  initialized: boolean
+  provider: GiteaWorkspaceRepoProvider
+  giteaRepo: GiteaPrRepo | null
+  branch: string | null
+  detached: boolean
+  headSha: string | null
+  /** True only when `provider === 'gitea'` and the configured instance matches this repo origin. */
+  authMatched: boolean
+}
+
 export type GiteaPrSummary = {
   number: number
   title: string

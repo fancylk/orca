@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { OptionalBoolean, OptionalFiniteNumber, OptionalString } from '../rpc-param-primitives'
-import { FullGitObjectId } from './git-core-params'
+import { FullGitObjectId, OptionalSubmodulePath } from './git-core-params'
 import { RepoSelector } from './gitlab-params'
 import {
   GITEA_MERGE_METHODS,
@@ -11,7 +11,18 @@ import {
 // Every read resolves the workspace's remote before it calls Gitea; `wakeWslDistro` is set only by a user act.
 const GiteaRepoRead = lazyZodSchema(() =>
   RepoSelector.extend({
+    /** Optional worktree selector so linked worktrees resolve their own .gitmodules and submodule HEADs. */
+    worktree: OptionalString,
+    /** Optional relative submodule path validated against the .gitmodules allowlist on the host. */
+    submodulePath: OptionalSubmodulePath,
     /** Set only by a user act (phones: Refresh or Retry); may start a stopped WSL distro. Older hosts drop it. */
+    wakeWslDistro: OptionalBoolean
+  })
+)
+
+export const GiteaListRepos = lazyZodSchema(() =>
+  RepoSelector.extend({
+    worktree: OptionalString,
     wakeWslDistro: OptionalBoolean
   })
 )

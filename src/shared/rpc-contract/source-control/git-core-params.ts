@@ -41,6 +41,20 @@ export const GitCheckIgnored = lazyZodSchema(() =>
   })
 )
 
+export const OptionalSubmodulePath = lazyZodSchema(() =>
+  z
+    .string()
+    .min(1, 'Missing submodule path')
+    // Why: reject flag injection, NUL bytes, and absolute paths before host-side allowlists.
+    .refine((value) => !value.startsWith('-'), 'Submodule path must not start with -')
+    .refine((value) => !value.includes('\0'), 'Submodule path must not contain NUL')
+    .refine(
+      (value) => !value.startsWith('/') && !value.startsWith('\\') && !/^[a-zA-Z]:/.test(value),
+      'Submodule path must be relative'
+    )
+    .nullish()
+)
+
 export const GitSubmoduleStatus = lazyZodSchema(() =>
   WorktreeSelector.extend({
     submodulePath: z

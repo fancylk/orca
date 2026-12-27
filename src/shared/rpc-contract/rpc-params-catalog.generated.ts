@@ -1048,6 +1048,7 @@ import {
 } from './source-control/git-task-folder-params'
 import {
   GiteaListPRs,
+  GiteaListRepos,
   GiteaMergePR,
   GiteaPRChecks,
   GiteaPRDetails,
@@ -2052,6 +2053,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'git.unstage': GitFilePath,
   'git.upstreamStatus': GitUpstreamStatusParams,
   'gitea.listPRs': GiteaListPRs,
+  'gitea.listRepos': GiteaListRepos,
   'gitea.mergePR': GiteaMergePR,
   'gitea.prChecks': GiteaPRChecks,
   'gitea.prDetails': GiteaPRDetails,
