@@ -35,6 +35,8 @@ export const HOSTED_REVIEW_METHODS = [
         params.linkedGitHubPR == null ? (params.fallbackGitHubPR ?? null) : null
       return runtime.getHostedReviewForBranch({
         repoSelector: params.repo,
+        ...(params.worktree ? { worktreeSelector: params.worktree } : {}),
+        ...(params.submodulePath !== undefined ? { submodulePath: params.submodulePath } : {}),
         branch: params.branch,
         ...(params.admissionTier ? { admissionTier: params.admissionTier } : {}),
         currentHeadOid: params.currentHeadOid ?? null,

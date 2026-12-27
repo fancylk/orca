@@ -69,6 +69,7 @@ export function installRuntimeReviewCommandSurface(
   const comments = owners.gitHubIssueComments
   const projects = owners.gitHubProjects
   Object.assign(target, {
+    listGiteaWorkspaceRepos: gitea.listGiteaWorkspaceRepos.bind(gitea),
     listGiteaRepoPRs: gitea.listGiteaRepoPRs.bind(gitea),
     getGiteaRepoPRDetails: gitea.getGiteaRepoPRDetails.bind(gitea),
     getGiteaRepoPRChecks: gitea.getGiteaRepoPRChecks.bind(gitea),

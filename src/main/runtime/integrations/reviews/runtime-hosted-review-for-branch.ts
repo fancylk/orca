@@ -11,6 +11,8 @@ import { guardWslUncPathAccess } from '../../../wsl/filesystem/wsl-unc-access-ga
 
 export type RuntimeHostedReviewForBranchArgs = {
   repoSelector: string
+  worktreeSelector?: string
+  submodulePath?: string | null
   branch: string
   admissionTier?: GitAdmissionTier
   currentHeadOid?: string | null
@@ -38,14 +40,16 @@ export async function readRuntimeHostedReviewForBranch(
       admissionTier?: GitAdmissionTier
     ) => HostedReviewExecutionOptions | undefined
     recordCreated: (repoId: string, number: number, url: string) => void
-  }
+  },
+  repoPathOverride?: string
 ): Promise<HostedReviewForBranchReply> {
+  const repoPath = repoPathOverride ?? repo.path
   const executionOptions = deps.getExecutionOptions(repo, args.admissionTier ?? 'background')
   const read = await guardWslUncPathAccess(
-    repo.path,
+    repoPath,
     () =>
       readHostedReviewForBranch({
-        repoPath: repo.path,
+        repoPath,
         executionHostId: getStoredRepoExecutionHostId(repo),
         branch: args.branch,
         currentHeadOid: args.currentHeadOid ?? null,

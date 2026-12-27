@@ -200,8 +200,33 @@ export class RuntimeHostedReviewCommands {
   async getHostedReviewForBranch(
     args: RuntimeHostedReviewForBranchArgs
   ): Promise<HostedReviewForBranchReply> {
-    const repo = await this.deps.resolveRepo(args.repoSelector)
-    return readRuntimeHostedReviewForBranch(repo, args, this.deps)
+    if (args.submodulePath === undefined || args.submodulePath === null) {
+      const repo = await this.deps.resolveRepo(args.repoSelector)
+      return readRuntimeHostedReviewForBranch(repo, args, this.deps)
+    }
+    const { repo, repoPath: rootPath } = await this.deps.resolveTarget({
+      repoSelector: args.repoSelector,
+      worktreeSelector: args.worktreeSelector
+    })
+    const executionOptions = this.deps.getExecutionOptions(repo, args.admissionTier ?? 'background')
+    const localGitOptions = executionOptions?.localGitExecOptions
+    const connectionId = hostedReviewSshConnectionId(getStoredRepoExecutionHostId(repo))
+    const resolvedPath = await guardWslUncPathAccess(
+      rootPath,
+      async () => {
+        const { resolveAuthorizedGiteaRepoPath } = await import('../../../gitea/workspace-repos')
+        return resolveAuthorizedGiteaRepoPath({
+          rootPath,
+          submodulePath: args.submodulePath,
+          connectionId,
+          localGitOptions: localGitOptions?.wslDistro
+            ? { wslDistro: localGitOptions.wslDistro }
+            : {}
+        })
+      },
+      { wake: args.wakeWslDistro === true, wslDistro: localGitOptions?.wslDistro }
+    )
+    return readRuntimeHostedReviewForBranch(repo, args, this.deps, resolvedPath)
   }
 
   async getHostedReviewCreationEligibility(

@@ -85,7 +85,7 @@ export class RuntimeReviewCommands {
       }
     })
     this.gitLabMutations = new LazyRuntimeGitLabMutationCommands(repo)
-    this.gitea = new LazyRuntimeGiteaCommands(repo)
+    this.gitea = new LazyRuntimeGiteaCommands({ ...repo, resolveTarget })
     this.gitHubReviewQueries = new LazyRuntimeGitHubReviewQueryCommands(repo)
     this.gitHubReviewMutations = new LazyRuntimeGitHubReviewMutationCommands(repo)
     this.gitHubIssueComments = new LazyRuntimeGitHubIssueCommentCommands({ ...repo, resolveTarget })

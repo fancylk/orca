@@ -1,5 +1,6 @@
 import { defineMethod } from '../../../core'
 import {
+  GiteaListRepos,
   GiteaPRChecks,
   GiteaPRDiff,
   GiteaPRDetails,
@@ -8,8 +9,26 @@ import {
   GiteaMergePR
 } from '#shared/rpc-contract/source-control/gitea-params'
 
+function scopeOf(params: { worktree?: string; submodulePath?: string | null }) {
+  return params.worktree || (params.submodulePath !== undefined && params.submodulePath !== null)
+    ? {
+        ...(params.worktree ? { worktreeSelector: params.worktree } : {}),
+        ...(params.submodulePath !== undefined ? { submodulePath: params.submodulePath } : {})
+      }
+    : undefined
+}
+
 // The token never leaves this host: every method takes a repo selector and returns mapped data only.
 export const GITEA_METHODS = [
+  defineMethod({
+    name: 'gitea.listRepos',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    params: GiteaListRepos,
+    handler: async (params, { runtime }) =>
+      runtime.listGiteaWorkspaceRepos(params.repo, params.worktree, params.wakeWslDistro === true)
+  }),
   defineMethod({
     name: 'gitea.listPRs',
     permission: 'workspace',
@@ -23,7 +42,8 @@ export const GITEA_METHODS = [
         params.page,
         params.perPage,
         params.query ?? null,
-        params.wakeWslDistro === true
+        params.wakeWslDistro === true,
+        scopeOf(params)
       )
   }),
   defineMethod({
@@ -33,7 +53,12 @@ export const GITEA_METHODS = [
     callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
     params: GiteaPRDetails,
     handler: async (params, { runtime }) =>
-      runtime.getGiteaRepoPRDetails(params.repo, params.number, params.wakeWslDistro === true)
+      runtime.getGiteaRepoPRDetails(
+        params.repo,
+        params.number,
+        params.wakeWslDistro === true,
+        scopeOf(params)
+      )
   }),
   defineMethod({
     name: 'gitea.prChecks',
@@ -46,7 +71,8 @@ export const GITEA_METHODS = [
         params.repo,
         params.number,
         params.headSha ?? null,
-        params.wakeWslDistro === true
+        params.wakeWslDistro === true,
+        scopeOf(params)
       )
   }),
   defineMethod({
@@ -60,7 +86,8 @@ export const GITEA_METHODS = [
         params.repo,
         params.number,
         params.headSha ?? null,
-        params.wakeWslDistro === true
+        params.wakeWslDistro === true,
+        scopeOf(params)
       )
   }),
   defineMethod({
@@ -78,7 +105,8 @@ export const GITEA_METHODS = [
           expand: params.expand === true,
           headSha: params.headSha ?? null
         },
-        params.wakeWslDistro === true
+        params.wakeWslDistro === true,
+        scopeOf(params)
       )
   }),
   defineMethod({
@@ -94,7 +122,8 @@ export const GITEA_METHODS = [
         params.method ?? null,
         params.expectedHeadSha ?? null,
         params.title ?? null,
-        params.message ?? null
+        params.message ?? null,
+        scopeOf(params)
       )
   })
 ]

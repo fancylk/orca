@@ -1,12 +1,6 @@
-import type { Repo } from '#shared/repository/repo-types'
-import type { RuntimeGiteaCommands } from './runtime-gitea-commands'
+import type { RuntimeGiteaCommands, RuntimeGiteaCommandsDeps } from './runtime-gitea-commands'
 
 type GiteaSurface = Pick<RuntimeGiteaCommands, Exclude<keyof RuntimeGiteaCommands, 'constructor'>>
-
-type RuntimeGiteaCommandsDeps = {
-  resolveRepo: (selector: string) => Promise<Repo>
-  getLocalGitArgs: (repo: Repo) => [] | [{ wslDistro?: string }]
-}
 
 /** Keeps the Gitea client and its zod-free path out of startup; the first phone read loads it. */
 export class LazyRuntimeGiteaCommands implements GiteaSurface {
@@ -23,6 +17,9 @@ export class LazyRuntimeGiteaCommands implements GiteaSurface {
         throw error
       }))
   }
+
+  listGiteaWorkspaceRepos: GiteaSurface['listGiteaWorkspaceRepos'] = async (...args) =>
+    (await this.load()).listGiteaWorkspaceRepos(...args)
 
   listGiteaRepoPRs: GiteaSurface['listGiteaRepoPRs'] = async (...args) =>
     (await this.load()).listGiteaRepoPRs(...args)
