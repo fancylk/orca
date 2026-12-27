@@ -18,10 +18,11 @@ import type {
   PRCheckDetail,
   PRCheckRunDetails
 } from '../../../../../src/shared/github/checks/check-types'
+import type { PrSidebarProvider } from '../pull-request/mobile-pr-sidebar-state'
 
 // Like desktop, the agent gets the failing steps' log tails, not just check names.
 export async function buildFixChecksPrompt(input: {
-  provider?: 'github' | 'gitlab'
+  provider?: PrSidebarProvider
   prNumber: number
   prTitle: string
   prUrl: string
@@ -45,7 +46,7 @@ export async function buildFixChecksPrompt(input: {
 export function buildPrFixChecksPrompt(input: {
   client: RpcClient | null
   worktreeId: string
-  provider?: 'github' | 'gitlab'
+  provider?: PrSidebarProvider
   gitlabProject?: GitLabProjectRef | null
   pr: PRInfo
   checks: PRCheckDetail[]
@@ -93,7 +94,7 @@ export function buildPrFixChecksPrompt(input: {
 
 export function buildResolveConflictsPrompt(input: {
   prNumber: number
-  provider?: 'github' | 'gitlab'
+  provider?: PrSidebarProvider
   baseRef?: string | null
   baseRemote?: string
   files: string[]

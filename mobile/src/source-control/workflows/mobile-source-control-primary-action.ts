@@ -21,6 +21,7 @@ import type {
   MobileGitStatusHostPayload as MobileGitStatusResult,
   MobileGitUpstreamStatus
 } from '../git/git-status-reply-schema'
+import type { PrSidebarProvider } from '../review/pull-request/mobile-pr-sidebar-state'
 
 type GitStep = { method: string; params?: Record<string, unknown> }
 
@@ -48,7 +49,7 @@ export type MobileSourceControlPrimaryActionHandlers = {
 
 // The branch's review as the PR panel loaded it; desktop's commit area reads the same facts.
 export type MobileSourceControlReviewInputs = {
-  provider?: 'github' | 'gitlab'
+  provider?: PrSidebarProvider
   prState: PRState | null
   isPRStateLoading: boolean
   reviewNumber: number | null

@@ -14,7 +14,7 @@ import {
   fetchUpdateGitLabMRReviewers,
   fetchUpdateGitLabMRState
 } from '../mobile-gitlab-mr-rpc'
-import type { PrActionMutations } from './pr-action-mutation-contract'
+import { isGitHubMergeMethod, type PrActionMutations } from './pr-action-mutation-contract'
 
 const MAX_CONCURRENT_JOB_RETRIES = 4
 
@@ -131,7 +131,7 @@ export function createGitLabPrActionMutations(
     mergePR: (args) =>
       fetchMergeGitLabMR(client, worktreeId, {
         iid: args.prNumber,
-        method: args.method,
+        method: isGitHubMergeMethod(args.method) ? args.method : undefined,
         projectRef,
         expectedHeadSha: args.expectedHeadSha
       }),

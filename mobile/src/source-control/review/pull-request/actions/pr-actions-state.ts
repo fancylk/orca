@@ -12,6 +12,7 @@ import {
 } from '../../../../../../src/shared/github/pull-requests/merge/pull-request-stack-merge'
 import type { Translate } from '../../../../i18n/mobile-i18n'
 import { presentGitLabMerge } from '../mobile-gitlab-merge-presentation'
+import type { PrSidebarProvider } from '../mobile-pr-sidebar-state'
 
 // Copy for desktop’s merge-state kinds; the shared rule decides which one applies.
 function prMergeStateCopy(
@@ -178,7 +179,7 @@ export function presentPrMerge(
   pr: PRInfo,
   defaultMethod: GitHubPRMergeMethod,
   t: Translate,
-  provider: 'github' | 'gitlab' = 'github'
+  provider: PrSidebarProvider = 'github'
 ): PrMergePresentation {
   if (provider === 'gitlab') {
     return presentGitLabMerge(pr, defaultMethod, t)

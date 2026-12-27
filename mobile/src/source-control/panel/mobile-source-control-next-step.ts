@@ -14,6 +14,7 @@ import type { PrSidebarState } from '../review/pull-request/mobile-pr-sidebar-st
 import { presentPrMerge } from '../review/pull-request/actions/pr-actions-state'
 import type { MobileCreatePrAction } from '../review/creation/mobile-create-pr-action'
 import type { MobileSourceControlPrimaryAction } from '../workflows/mobile-source-control-primary-action'
+import type { PrSidebarProvider } from '../review/pull-request/mobile-pr-sidebar-state'
 
 // String keys keep native lucide imports out of this module.
 export type MobileNextStepIcon =
@@ -58,7 +59,7 @@ export type BuildMobileNextStepBarArgs = {
   step: SourceControlNextStep
   primaryAction: MobileSourceControlPrimaryAction
   createPrAction: MobileCreatePrAction
-  provider?: 'github' | 'gitlab'
+  provider?: PrSidebarProvider
   pr: PRInfo | null
   prDetails: GitHubWorkItemDetails | null
   /** No review exists and Create is blocked; say why instead of hiding the bar (e.g. GitLab sign-in). */
@@ -81,7 +82,7 @@ export type BuildMobileNextStepBarArgs = {
 }
 
 export function buildNextStepReviewInput(args: {
-  provider: 'github' | 'gitlab'
+  provider: PrSidebarProvider
   pr: PRInfo | null
   checks: PRCheckDetail[] | null
   prStateKind: PrSidebarState['kind']

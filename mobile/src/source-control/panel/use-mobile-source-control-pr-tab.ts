@@ -14,6 +14,7 @@ import type { SourceControlHubTab } from './mobile-source-control-hub-tab'
 import type { SourceControlHubScreen } from './use-source-control-hub-navigation'
 import type { MobilePrActions } from '../review/pull-request/actions/use-mobile-pr-actions'
 import type { MobilePrAiTriage } from '../review/agent-launch/use-mobile-pr-ai-triage'
+import { isSupportedPrPanelProvider } from '../review/pull-request/mobile-gitlab-mr-adapter'
 
 /** The hub's way into the PR tab's sheets, filled once the tab exists. */
 export type MobilePrTabOpeners = { createPr: () => void; merge: () => void }
@@ -70,14 +71,14 @@ export function useMobileSourceControlPrTab({
       ? {
           kind: 'blocked',
           message:
-            provider === 'bitbucket' || provider === 'azure-devops' || provider === 'gitea'
+            provider === 'bitbucket' || provider === 'azure-devops'
               ? t(
                   'pullRequest.prViewPanel.hostUnsupportedPanel',
-                  'In-app review details are currently supported for GitHub and GitLab remotes. Create a review from Changes and open it in your browser.'
+                  'In-app review details are currently supported for GitHub, GitLab and Gitea remotes. Create a review from Changes and open it in your browser.'
                 )
               : t(
                   'pullRequest.prViewPanel.supportedRemoteRequired',
-                  'This tab needs a GitHub or GitLab remote to show review details. For other supported hosts, create a review from Changes and open it in your browser.'
+                  'This tab needs a GitHub, GitLab or Gitea remote to show review details. For other supported hosts, create a review from Changes and open it in your browser.'
                 )
         }
       : prBranch === null
@@ -104,8 +105,13 @@ export function useMobileSourceControlPrTab({
       if (!created) {
         return
       }
-      // GitHub and GitLab have an in-app review tab; other providers keep today's Created notice with its Open link.
-      if ((created.provider === 'github' || created.provider === 'gitlab') && isHostedRepo) {
+      // GitHub, GitLab and Gitea have an in-app review tab; other providers keep today's Created notice with its Open link.
+      if (
+        (created.provider === 'github' ||
+          created.provider === 'gitlab' ||
+          created.provider === 'gitea') &&
+        isHostedRepo
+      ) {
         void refetchPr({ includeDetails: true })
         selectTab('pr')
         // "Created, but not refreshed" or "already open" still needs saying, with its link.
@@ -135,7 +141,7 @@ export function useMobileSourceControlPrTab({
           ? 'checks'
           : false,
     hostId,
-    provider: provider === 'gitlab' ? 'gitlab' : 'github',
+    provider: isSupportedPrPanelProvider(provider) ? provider : undefined,
     state: prTabState,
     queries: prController.prQueries,
     refetch: refetchPr,

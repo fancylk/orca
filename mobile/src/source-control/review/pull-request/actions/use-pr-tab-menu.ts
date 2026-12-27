@@ -32,22 +32,16 @@ export function usePrTabMenuGroups(
   }
   const { actions } = tab
   const isGitLab = tab.state.data.provider === 'gitlab'
-  const canMarkReady = isGitLab ? canMarkGitLabReady : canMarkGitHubReady
   const pr = tab.state.data.pr
-  const state = actions.resolveState(pr.state)
-  const autoMerge = actions.resolveAutoMerge(pr.autoMergeEnabled ?? false)
-  const decision = isGitLab
-    ? null
-    : resolveGitHubPRMergeState({ ...pr, state, autoMergeEnabled: autoMerge })
-  const { defaultMethod } = resolveGitHubPRMergeMethods(pr.mergeMethodSettings ?? null)
-
   const web: ActionSheetAction[] = pr.url
     ? [
         {
           id: 'openOnGitHub',
           label: isGitLab
             ? t('pullRequest.menu.openOnGitLab', 'Open on GitLab')
-            : t('pullRequest.menu.openOnGitHub', 'Open on GitHub'),
+            : tab.state.data.provider === 'gitea'
+              ? t('pullRequest.menu.openOnGitea', 'Open on Gitea')
+              : t('pullRequest.menu.openOnGitHub', 'Open on GitHub'),
           closeBeforePress: true,
           onPress: () => openMobilePrUrl(pr.url)
         },
@@ -65,6 +59,27 @@ export function usePrTabMenuGroups(
         }
       ]
     : []
+  // Gitea V1 reads and merges only: no edits, state changes or unlinking from the phone yet.
+  if (tab.state.data.provider === 'gitea') {
+    return [
+      web,
+      [
+        {
+          id: 'refresh',
+          label: t('pullRequest.menu.refresh', 'Refresh'),
+          closeBeforePress: true,
+          onPress: onRefresh
+        }
+      ]
+    ].filter((group) => group.length > 0)
+  }
+  const canMarkReady = isGitLab ? canMarkGitLabReady : canMarkGitHubReady
+  const state = actions.resolveState(pr.state)
+  const autoMerge = actions.resolveAutoMerge(pr.autoMergeEnabled ?? false)
+  const decision = isGitLab
+    ? null
+    : resolveGitHubPRMergeState({ ...pr, state, autoMergeEnabled: autoMerge })
+  const { defaultMethod } = resolveGitHubPRMergeMethods(pr.mergeMethodSettings ?? null)
   const edit: ActionSheetAction[] = []
   if (canEditPRTitle(state)) {
     edit.push({

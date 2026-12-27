@@ -26,12 +26,13 @@ import {
   createGitLabPrActionMutations,
   createGitLabReviewerMutationQueue
 } from './gitlab-pr-actions'
+import { createGiteaPrActionMutations } from '../mobile-gitea-pr-mutations'
 import { gitlabAssignableUsersQuery } from '../mobile-pr-queries'
 import { hostQueryKey } from '../../../../query/host-query-key'
 import { useWorkspaceExecutionHost } from '../../../../navigation/workspace-execution-host'
 import type { PrSidebarProvider } from '../mobile-pr-sidebar-state'
 import { PrActionsEngine, type PrActionBusyKey } from './pr-actions-engine'
-import type { PrActionMutations } from './pr-action-mutation-contract'
+import { isGitHubMergeMethod, type PrActionMutations } from './pr-action-mutation-contract'
 
 export type PrActionsInput = {
   hostId?: string
@@ -52,7 +53,12 @@ export type PrActionsInput = {
 
 function realMutations(client: UnvalidatedRpcRequestPort, worktreeId: string): PrActionMutations {
   return {
-    mergePR: (args) => fetchMergePR(client, worktreeId, args),
+    // A Gitea-only merge style never reaches a GitHub or GitLab write; the host then uses the PR's default.
+    mergePR: (args) =>
+      fetchMergePR(client, worktreeId, {
+        ...args,
+        method: isGitHubMergeMethod(args.method) ? args.method : undefined
+      }),
     setPRAutoMerge: (args) => fetchSetPRAutoMerge(client, worktreeId, args),
     updatePRState: (args) => fetchUpdatePRState(client, worktreeId, args),
     markReadyForReview: (args) => fetchMarkPRReadyForReview(client, worktreeId, args),
@@ -94,25 +100,27 @@ export function useMobilePrActions(input: PrActionsInput) {
     input.mutations ??
     (!client
       ? noopMutations()
-      : provider === 'gitlab'
-        ? createGitLabPrActionMutations(client, worktreeId, {
-            projectRef: gitlabProject,
-            checks,
-            reviewers: gitlabReviewers ?? NO_REVIEWERS,
-            reviewerQueue,
-            readAssignableUsers: () =>
-              gitlabAssignableUsers ??
-              queryClient.getQueryData<GitLabAssignableUser[]>(
-                hostQueryKey(
-                  hostId,
-                  gitlabAssignableUsersQuery.family,
-                  { exec, worktree: worktreeId },
-                  {}
-                )
-              ) ??
-              []
-          })
-        : realMutations(client, worktreeId))
+      : provider === 'gitea'
+        ? createGiteaPrActionMutations(client, worktreeId)
+        : provider === 'gitlab'
+          ? createGitLabPrActionMutations(client, worktreeId, {
+              projectRef: gitlabProject,
+              checks,
+              reviewers: gitlabReviewers ?? NO_REVIEWERS,
+              reviewerQueue,
+              readAssignableUsers: () =>
+                gitlabAssignableUsers ??
+                queryClient.getQueryData<GitLabAssignableUser[]>(
+                  hostQueryKey(
+                    hostId,
+                    gitlabAssignableUsersQuery.family,
+                    { exec, worktree: worktreeId },
+                    {}
+                  )
+                ) ??
+                []
+            })
+          : realMutations(client, worktreeId))
 
   const engineRef = useRef<PrActionsEngine | null>(null)
   if (engineRef.current === null) {

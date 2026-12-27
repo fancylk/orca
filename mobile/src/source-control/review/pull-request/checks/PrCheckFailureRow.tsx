@@ -24,6 +24,7 @@ import { PRCheckDetailView, type DetailEntry } from './PRCheckDetail'
 import { MobilePendingButton } from '../../../../components/controls/MobilePendingButton'
 import { PR_TOUCH_TARGET } from '../comments/PrThreadRow'
 import { presentCheckDetail, presentFailureAnnotation } from './pr-check-detail-content'
+import type { PrSidebarProvider } from '../mobile-pr-sidebar-state'
 
 // A failing check shows its error under its name and offers the two actions that settle it; the rest sit in ⋯.
 export function PrCheckFailureRow({
@@ -39,7 +40,7 @@ export function PrCheckFailureRow({
   fixAvailable,
   fixShown
 }: {
-  provider?: 'github' | 'gitlab'
+  provider?: PrSidebarProvider
   check: PRCheckDetail
   entry: DetailEntry | undefined
   initiallyOpen: boolean

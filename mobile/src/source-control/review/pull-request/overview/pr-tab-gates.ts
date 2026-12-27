@@ -13,6 +13,7 @@ import type { Translate } from '../../../../i18n/mobile-i18n'
 import { isPrSidebarDetailsPlaceholder } from '../mobile-pr-sidebar-state'
 import { checkOutcome, summarizePRChecks } from '../checks/pr-checks-presentation'
 import { buildGitLabApprovalsGate, buildPrConflictsGate } from './gitlab-pr-tab-gates'
+import type { PrSidebarProvider } from '../mobile-pr-sidebar-state'
 
 // passed: green check. blocking: red. waiting: amber. idle: muted, nothing to do. loading: spinner.
 export type PrGateTone = 'passed' | 'blocking' | 'waiting' | 'idle' | 'loading'
@@ -28,7 +29,7 @@ export type PrGateRow = {
 }
 
 type GateInput = {
-  provider?: 'github' | 'gitlab'
+  provider?: PrSidebarProvider
   pr: PRInfo
   details: GitHubWorkItemDetails | null
   checks: PRCheckDetail[]
@@ -44,6 +45,13 @@ export function buildPrGateRows(input: GateInput, t: Translate): PrGateRow[] {
   // Null details means still loading; a placeholder means the read failed.
   const detailsLoading = input.details === null
   const provider = input.provider ?? 'github'
+  // Gitea V1 reads no comments and edits no reviewers, so only checks and conflicts can gate a merge.
+  if (provider === 'gitea') {
+    return [
+      checksGate(input, t),
+      buildPrConflictsGate(input.pr, details?.item.baseRefName ?? null, provider, t)
+    ]
+  }
   return [
     checksGate(input, t),
     threadsGate(details, detailsLoading, t, input.botAuthorOverrides),

@@ -34,6 +34,7 @@ import {
   usePrDetailsUpdatedAtSync,
   usePrSidebarDemand
 } from './use-gitlab-mr-sidebar-read'
+import { useGiteaPrSidebarRead } from './use-gitea-pr-sidebar-read'
 
 export type PrSidebarControllerInput = {
   hostId: string
@@ -98,6 +99,7 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
       ? (review.provider ?? supportedProvider ?? 'github')
       : (supportedProvider ?? 'github')
   const isGitLabReview = reviewProvider === 'gitlab'
+  const isGiteaReview = reviewProvider === 'gitea'
   const gitlabProject = review?.kind === 'found' ? (review.gitlabProject ?? null) : null
   const resource = pr ? prSidebarResourceKey(pr, reviewProvider, gitlabProject) : null
 
@@ -145,35 +147,62 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
       scope: reviewScope,
       resource
     })
-  const checks = isGitLabReview ? gitlabChecks : githubChecks
+  const { giteaDetailsInput, giteaChecksQuery, giteaDetailsQuery, giteaData, giteaChecks } =
+    useGiteaPrSidebarRead({
+      queryClient,
+      host,
+      target,
+      pr,
+      reviewProvider,
+      demanded,
+      detailsDemanded,
+      scope: reviewScope,
+      resource
+    })
+  const checks = isGitLabReview ? gitlabChecks : isGiteaReview ? giteaChecks : githubChecks
 
   usePrDetailsUpdatedAtSync({
     queryClient,
     hostId,
     target,
     isGitLabRepo: isGitLabReview,
+    isGiteaRepo: isGiteaReview,
     detailsInput,
     gitlabDetailsInput,
+    giteaDetailsInput,
     prUpdatedAt: pr?.updatedAt,
     detailsUpdatedAt: isGitLabReview
       ? gitlabDetailsQuery.data?.details.item.updatedAt
-      : detailsQuery.data?.item.updatedAt,
-    detailsReadAt: isGitLabReview ? gitlabDetailsQuery.dataUpdatedAt : detailsQuery.dataUpdatedAt,
+      : isGiteaReview
+        ? giteaDetailsQuery.data?.gitea.updatedAt
+        : detailsQuery.data?.item.updatedAt,
+    detailsReadAt: isGitLabReview
+      ? gitlabDetailsQuery.dataUpdatedAt
+      : isGiteaReview
+        ? giteaDetailsQuery.dataUpdatedAt
+        : detailsQuery.dataUpdatedAt,
     reviewReadAt: reviewQuery.dataUpdatedAt
   })
 
   const reviewFailed = isSidebarQueryReadFailed(reviewQuery)
   const reviewError = reviewQuery.error
   const activeGitLabChecksQuery = detailsDemanded ? gitlabDetailsQuery : gitlabChecksQuery
+  const activeChecksQuery = isGiteaReview ? giteaChecksQuery : activeGitLabChecksQuery
   const checksFailed =
-    (isGitLabReview
-      ? isSidebarQueryReadFailed(activeGitLabChecksQuery)
+    (isGitLabReview || isGiteaReview
+      ? isSidebarQueryReadFailed(activeChecksQuery)
       : isSidebarQueryReadFailed(checksQuery)) && !checks
-  const checksError = isGitLabReview ? activeGitLabChecksQuery.error : checksQuery.error
-  const details = isGitLabReview ? gitlabDetailsQuery.data?.details : detailsQuery.data
+  const checksError = isGitLabReview || isGiteaReview ? activeChecksQuery.error : checksQuery.error
+  const details = isGitLabReview
+    ? gitlabDetailsQuery.data?.details
+    : isGiteaReview
+      ? giteaDetailsQuery.data?.details
+      : detailsQuery.data
   const detailsFailed = isGitLabReview
     ? isSidebarQueryReadFailed(gitlabDetailsQuery)
-    : isSidebarQueryReadFailed(detailsQuery)
+    : isGiteaReview
+      ? isSidebarQueryReadFailed(giteaDetailsQuery)
+      : isSidebarQueryReadFailed(detailsQuery)
   const shown = demanded && isSupportedRepo && branch !== null
   const state = useMemo(
     () =>
@@ -191,6 +220,8 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
         isGitLabRepo: isGitLabReview,
         gitlabData,
         gitlabProject,
+        isGiteaRepo: isGiteaReview,
+        giteaData,
         reviewProvider,
         t
       }),
@@ -208,6 +239,8 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
       isGitLabReview,
       gitlabData,
       gitlabProject,
+      isGiteaReview,
+      giteaData,
       reviewProvider,
       t
     ]
@@ -223,7 +256,8 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
       checksInput,
       detailsInput,
       gitlabDetailsInput,
-      gitlabDetailsFetching
+      gitlabDetailsFetching,
+      giteaDetailsInput
     }),
     [
       reviewProvider,
@@ -233,7 +267,8 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
       checksInput,
       detailsInput,
       gitlabDetailsInput,
-      gitlabDetailsFetching
+      gitlabDetailsFetching,
+      giteaDetailsInput
     ]
   )
 
@@ -249,14 +284,25 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
         client,
         target,
         isGitLabRepo: isGitLabReview,
+        isGiteaRepo: isGiteaReview,
         branchInput: scopeQueries.branchInput,
         checksInput: scopeQueries.checksInput,
         detailsInput: scopeQueries.detailsInput,
         gitlabDetailsInput: scopeQueries.gitlabDetailsInput ?? null,
+        giteaDetailsInput: scopeQueries.giteaDetailsInput ?? null,
         slices
       })
     },
-    [client, hostId, isGitLabReview, isSupportedRepo, queryClient, scopeQueries, target]
+    [
+      client,
+      hostId,
+      isGitLabReview,
+      isGiteaReview,
+      isSupportedRepo,
+      queryClient,
+      scopeQueries,
+      target
+    ]
   )
 
   const refetchPRSidebar = useCallback(

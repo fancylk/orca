@@ -211,7 +211,8 @@ export function useMobilePrTab(input: Input) {
   )
 
   const unlink = useCallback(async (): Promise<void> => {
-    if (!client || unlinking || prNumber === 0) {
+    // Gitea reviews are found by branch, not linked, so there is nothing to unlink; its menu offers none.
+    if (!client || unlinking || prNumber === 0 || provider === 'gitea') {
       return
     }
     setUnlinking(true)

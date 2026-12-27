@@ -15,6 +15,12 @@ import {
   type GitLabMrSidebarDetails
 } from './mobile-gitlab-mr-queries'
 import {
+  giteaPrChecksQuery,
+  giteaPrDetailsQuery,
+  type GiteaPrDetailsInput,
+  type GiteaPrSidebarDetails
+} from './mobile-gitea-pr-queries'
+import {
   patchPrDetails,
   prBranchReviewQuery,
   prChecksQuery,
@@ -46,6 +52,8 @@ export function assemblePrSidebarState(args: {
   isGitLabRepo: boolean
   gitlabData: GitLabMrSidebarDetails | undefined
   gitlabProject: GitLabProjectRef | null
+  isGiteaRepo: boolean
+  giteaData: GiteaPrSidebarDetails | undefined
   reviewProvider: PrSidebarProvider
   t: Translate
 }): PrSidebarState {
@@ -72,6 +80,7 @@ export function assemblePrSidebarState(args: {
   const resolvedProject = args.isGitLabRepo
     ? (args.gitlabData?.projectRef ?? args.gitlabProject)
     : null
+  const gitea = args.isGiteaRepo ? (args.giteaData?.gitea ?? null) : null
   return {
     kind: 'ready',
     data: {
@@ -94,7 +103,8 @@ export function assemblePrSidebarState(args: {
             gitlabApprovalState: args.gitlabData?.approvalState ?? null,
             gitlabReviewers: args.gitlabData?.reviewers ?? null
           }
-        : {})
+        : {}),
+      ...(args.isGiteaRepo ? { gitea, giteaFiles: args.giteaData?.files ?? null } : {})
     },
     ...marked
   }
@@ -133,15 +143,17 @@ export async function rereadSidebarSlices(args: {
   client: RpcClient
   target: HostQueryTarget
   isGitLabRepo: boolean
+  isGiteaRepo: boolean
   branchInput: PrBranchInput | null
   checksInput: PrChecksInput | null
   detailsInput: PrDetailsInput | null
   gitlabDetailsInput: GitLabMrDetailsInput | null
+  giteaDetailsInput: GiteaPrDetailsInput | null
   slices: readonly PrSlice[]
 }): Promise<void> {
   const live = { replace: true }
   const reader = { hostId: args.hostId, client: args.client }
-  const { queryClient, target, slices, isGitLabRepo } = args
+  const { queryClient, target, slices, isGitLabRepo, isGiteaRepo } = args
   const readGitLabDetails = slices.includes('details')
   await Promise.allSettled([
     slices.includes('summary') && args.branchInput
@@ -171,10 +183,34 @@ export async function rereadSidebarSlices(args: {
             }
           })
         : null
-      : slices.includes('checks') && args.checksInput
-        ? readHostQueryLive(queryClient, prChecksQuery, reader, target, args.checksInput, live)
+      : isGiteaRepo && args.giteaDetailsInput
+        ? Promise.all([
+            slices.includes('checks')
+              ? readHostQueryLive(
+                  queryClient,
+                  giteaPrChecksQuery,
+                  reader,
+                  target,
+                  args.giteaDetailsInput,
+                  live
+                )
+              : null,
+            slices.includes('details')
+              ? readHostQueryLive(
+                  queryClient,
+                  giteaPrDetailsQuery,
+                  reader,
+                  target,
+                  args.giteaDetailsInput,
+                  live
+                )
+              : null
+          ])
         : null,
-    !isGitLabRepo && slices.includes('details') && args.detailsInput
+    !isGitLabRepo && !isGiteaRepo && slices.includes('checks') && args.checksInput
+      ? readHostQueryLive(queryClient, prChecksQuery, reader, target, args.checksInput, live)
+      : null,
+    !isGitLabRepo && !isGiteaRepo && slices.includes('details') && args.detailsInput
       ? readHostQueryLive(queryClient, prDetailsQuery, reader, target, args.detailsInput, live)
       : null
   ])

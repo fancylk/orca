@@ -48,6 +48,7 @@ import {
   type GitLabMrDetailsInput,
   type GitLabMrSidebarDetails
 } from './mobile-gitlab-mr-queries'
+import { giteaPrDetailsQuery, type GiteaPrDetailsInput } from './mobile-gitea-pr-queries'
 
 export {
   gitlabAssignableUsersQuery,
@@ -115,6 +116,7 @@ export type PrQueryScope = {
   detailsInput: PrDetailsInput | null
   gitlabDetailsInput?: GitLabMrDetailsInput | null
   gitlabDetailsFetching?: boolean
+  giteaDetailsInput?: GiteaPrDetailsInput | null
 }
 
 // Stand-in inputs for a disabled observer while there is no branch or PR yet.
@@ -311,8 +313,17 @@ export function prQueryKeys(scope: PrQueryScope | null): {
               scope.gitlabDetailsInput
             )
           : null
-        : scope?.detailsInput
-          ? hostQueryKey(hostId, prDetailsQuery.family, scope.target, scope.detailsInput)
-          : null
+        : scope?.provider === 'gitea'
+          ? scope.giteaDetailsInput
+            ? hostQueryKey(
+                hostId,
+                giteaPrDetailsQuery.family,
+                scope.target,
+                scope.giteaDetailsInput
+              )
+            : null
+          : scope?.detailsInput
+            ? hostQueryKey(hostId, prDetailsQuery.family, scope.target, scope.detailsInput)
+            : null
   }
 }

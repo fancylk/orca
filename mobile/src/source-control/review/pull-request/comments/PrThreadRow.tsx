@@ -37,6 +37,7 @@ import { PrMarkdown } from '../PrMarkdown'
 import { commentRelativeTime } from './pr-comment-relative-time'
 import { prCommentSeverity, type PrCommentSeverity } from './pr-comment-severity'
 import { prCommentPreview, type PrCommentPreview } from './pr-comment-preview'
+import type { PrSidebarProvider } from '../mobile-pr-sidebar-state'
 
 export { prCommentAuthorName, prCommentLocation }
 
@@ -44,7 +45,7 @@ export type PRCommentRepoSlug = { owner: string; repo: string; host?: string }
 
 // Stable hook callbacks, so a row re-renders only when its own thread changes.
 export type PrThreadActions = {
-  provider?: 'github' | 'gitlab'
+  provider?: PrSidebarProvider
   reply: (comment: PRComment, body: string) => Promise<boolean>
   toggleResolve: (comment: PRComment) => Promise<boolean>
   editComment: (commentId: number, body: string) => Promise<boolean>

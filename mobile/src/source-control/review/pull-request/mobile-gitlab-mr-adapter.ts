@@ -28,11 +28,14 @@ import type { PrBranchReview, PrSidebarLoadDeps } from './mobile-pr-sidebar-stat
 
 export function isSupportedPrPanelProvider(
   provider: string | null | undefined
-): provider is 'github' | 'gitlab' {
-  return provider === 'github' || provider === 'gitlab'
+): provider is 'github' | 'gitlab' | 'gitea' {
+  return provider === 'github' || provider === 'gitlab' || provider === 'gitea'
 }
 
-export function formatReviewNumber(provider: 'github' | 'gitlab', number: number): string {
+export function formatReviewNumber(
+  provider: 'github' | 'gitlab' | 'gitea',
+  number: number
+): string {
   return provider === 'gitlab' ? `!${number}` : `#${number}`
 }
 

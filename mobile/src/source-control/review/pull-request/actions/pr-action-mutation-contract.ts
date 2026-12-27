@@ -1,9 +1,19 @@
 import type { GitHubPRMergeMethod } from '../../../../../../src/shared/github/pull-requests/pull-request-types'
+import type { GiteaMergeMethod } from '../../../../../../src/shared/source-control/gitea/gitea-pr-types'
 import { githubRepoIdentityKey } from '../../../../../../src/shared/github/repositories/repository-identity-key'
 import type { GitLabProjectRef } from '../../../../../../src/shared/gitlab/gitlab-types'
 import type { GitHubPrMutationOutcome } from '../../github-operations/github-pr-mutation-outcome'
 import type { GitHubPrRepoSlug } from '../../github-operations/github-pr-repo-slug'
 import type { PrSidebarProvider } from '../mobile-pr-sidebar-state'
+
+/** Gitea names two merge styles GitHub does not; the engine passes whichever the shown PR's provider allows. */
+export type PrMergeMethod = GitHubPRMergeMethod | GiteaMergeMethod
+
+export function isGitHubMergeMethod(
+  method: PrMergeMethod | undefined
+): method is GitHubPRMergeMethod {
+  return method === 'merge' || method === 'squash' || method === 'rebase'
+}
 
 export type PrActionBusyKey =
   | { kind: 'merge' }
@@ -50,7 +60,7 @@ export function prActionsIdentity(cfg: PrActionsEngineConfig): string {
 export type PrActionMutations = {
   mergePR: (args: {
     prNumber: number
-    method?: GitHubPRMergeMethod
+    method?: PrMergeMethod
     prRepo?: GitHubPrRepoSlug | null
     /** The PR head on screen; the host refuses the merge if the PR moved past it, except a GitLab rebase. */
     expectedHeadSha?: string | null

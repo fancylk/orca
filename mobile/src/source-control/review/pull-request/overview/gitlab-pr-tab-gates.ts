@@ -6,6 +6,7 @@ import type {
 } from '../../../../../../src/shared/gitlab/gitlab-types'
 import type { Translate } from '../../../../i18n/mobile-i18n'
 import type { PrGateRow, PrGateTone } from './pr-tab-gates'
+import type { PrSidebarProvider } from '../mobile-pr-sidebar-state'
 
 // Host deriveMergeable maps has_conflicts === true to CONFLICTING first, so non-conflicting MRs in these statuses are clean.
 const GITLAB_CLEAN_CONFLICT_STATUSES = new Set([
@@ -25,7 +26,7 @@ export function isGitLabConflictsConfirmedClean(pr: PRInfo): boolean {
 export function buildPrConflictsGate(
   pr: PRInfo,
   detailsBaseRef: string | null,
-  provider: 'github' | 'gitlab',
+  provider: PrSidebarProvider,
   t: Translate
 ): PrGateRow {
   const base = { key: 'conflicts', target: null } as const

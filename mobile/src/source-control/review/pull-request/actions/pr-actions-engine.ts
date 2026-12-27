@@ -9,7 +9,8 @@ import {
   busyKeyEquals,
   prActionsIdentity,
   type PrActionBusyKey,
-  type PrActionsEngineConfig
+  type PrActionsEngineConfig,
+  type PrMergeMethod
 } from './pr-action-mutation-contract'
 import { translate } from '../../../../i18n/mobile-i18n'
 import * as haptics from '../../../../platform/haptics/haptics'
@@ -160,7 +161,7 @@ export class PrActionsEngine {
   }
 
   /** `expectedHeadSha`: the PR head the user saw; the host refuses if it moved, except a GitLab rebase. */
-  async merge(method?: GitHubPRMergeMethod, expectedHeadSha?: string | null): Promise<boolean> {
+  async merge(method?: PrMergeMethod, expectedHeadSha?: string | null): Promise<boolean> {
     const { cfg, identity } = this
     const { prNumber, prRepo } = cfg
     this.begin({ kind: 'merge' })

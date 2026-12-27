@@ -15,6 +15,7 @@ import {
   NO_GITLAB_MR,
   type GitLabMrDetailsInput
 } from './mobile-gitlab-mr-queries'
+import { giteaPrDetailsQuery, type GiteaPrDetailsInput } from './mobile-gitea-pr-queries'
 import { prDetailsQuery, type PrDetailsInput } from './mobile-pr-queries'
 import type { PrSidebarProvider } from './mobile-pr-sidebar-state'
 
@@ -61,6 +62,7 @@ export function useHostedReviewProviderRead(args: {
     supportedProvider,
     isGithubRepo: supportedProvider === 'github',
     isGitLabRepo: supportedProvider === 'gitlab',
+    isGiteaRepo: supportedProvider === 'gitea',
     isSupportedRepo: supportedProvider !== null,
     probeLoaded: providerQuery.data !== undefined || isSidebarQueryReadFailed(providerQuery),
     refreshRepoProbe
@@ -179,8 +181,10 @@ export function usePrDetailsUpdatedAtSync(args: {
   hostId: string
   target: HostQueryTarget
   isGitLabRepo: boolean
+  isGiteaRepo: boolean
   detailsInput: PrDetailsInput | null
   gitlabDetailsInput: GitLabMrDetailsInput | null
+  giteaDetailsInput: GiteaPrDetailsInput | null
   prUpdatedAt: string | undefined
   detailsUpdatedAt: string | undefined
   detailsReadAt: number
@@ -191,8 +195,10 @@ export function usePrDetailsUpdatedAtSync(args: {
     hostId,
     target,
     isGitLabRepo,
+    isGiteaRepo,
     detailsInput,
     gitlabDetailsInput,
+    giteaDetailsInput,
     prUpdatedAt,
     detailsUpdatedAt,
     detailsReadAt,
@@ -202,9 +208,11 @@ export function usePrDetailsUpdatedAtSync(args: {
     const activeDetailsKey =
       isGitLabRepo && gitlabDetailsInput
         ? hostQueryKey(hostId, gitlabMrDetailsQuery.family, target, gitlabDetailsInput)
-        : !isGitLabRepo && detailsInput
-          ? hostQueryKey(hostId, prDetailsQuery.family, target, detailsInput)
-          : null
+        : isGiteaRepo && giteaDetailsInput
+          ? hostQueryKey(hostId, giteaPrDetailsQuery.family, target, giteaDetailsInput)
+          : !isGitLabRepo && !isGiteaRepo && detailsInput
+            ? hostQueryKey(hostId, prDetailsQuery.family, target, detailsInput)
+            : null
     if (
       activeDetailsKey &&
       prUpdatedAt &&
@@ -221,8 +229,10 @@ export function usePrDetailsUpdatedAtSync(args: {
     detailsInput,
     detailsReadAt,
     detailsUpdatedAt,
+    giteaDetailsInput,
     gitlabDetailsInput,
     hostId,
+    isGiteaRepo,
     isGitLabRepo,
     prUpdatedAt,
     queryClient,

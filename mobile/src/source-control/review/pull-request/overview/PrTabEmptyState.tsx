@@ -7,6 +7,7 @@ import { fetchWorktreeGitHubPRLink } from '../../creation/mobile-pr-link'
 import { ListGroup, ListRow } from '../../../../components/list/ListGroup'
 import { MobileStateView } from '../../../../components/feedback/MobileStateView'
 import type { MobilePrTab } from '../use-mobile-pr-tab'
+import type { PrSidebarProvider } from '../mobile-pr-sidebar-state'
 
 type Props = {
   tab: MobilePrTab
@@ -22,7 +23,7 @@ export function PrTabEmptyState({ tab, branchCompare }: Props) {
   const gitBranch = tab.gitBranch ? normalizeHostedReviewHeadRef(tab.gitBranch) : null
   // A persisted link whose PR no longer resolves gets named, so the user knows why it vanished.
   const [orphanLinkedState, setOrphanLinkedState] = useState<{
-    provider: 'github' | 'gitlab'
+    provider: PrSidebarProvider
     number: number
   } | null>(null)
   const orphanLinkedPR =

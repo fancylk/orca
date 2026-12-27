@@ -12,6 +12,10 @@ import type {
   GitLabProjectRef
 } from '../../../../../src/shared/gitlab/gitlab-types'
 import type { HostedReviewInfo } from '../../../../../src/shared/source-control/hosted-review/hosted-review-contracts'
+import type {
+  GiteaPrDetails,
+  GiteaPrFile
+} from '../../../../../src/shared/source-control/gitea/gitea-pr-types'
 import type { GitHubPrReadOutcome } from '../github-operations/github-pr-rpc'
 import type { GitHubPrForBranchRead } from '../pr-for-branch-revalidation'
 import type { HostReadIntent } from '../../../query/host-read-intent'
@@ -31,8 +35,9 @@ import type { MobileWorktreeSummary } from '../../branches/mobile-worktree-metad
 import type { WorktreeGitHubPRLink } from '../creation/mobile-pr-link'
 import type { Translate } from '../../../i18n/mobile-i18n'
 import { gitlabResourceKey, loadGitLabBranchReview } from './mobile-gitlab-mr-adapter'
+import { giteaResourceKey, loadGiteaBranchReview } from './mobile-gitea-pr-adapter'
 
-export type PrSidebarProvider = 'github' | 'gitlab'
+export type PrSidebarProvider = 'github' | 'gitlab' | 'gitea'
 
 export type PrSidebarData = {
   provider?: PrSidebarProvider
@@ -47,6 +52,9 @@ export type PrSidebarData = {
   gitlabProject?: GitLabProjectRef | null
   gitlabApprovalState?: GitLabMRApprovalState | null
   gitlabReviewers?: GitLabAssignableUser[] | null
+  /** Gitea's own read: labels with colors, merge methods, review summary. */
+  gitea?: GiteaPrDetails | null
+  giteaFiles?: GiteaPrFile[] | null
 }
 
 // Separate permanent auth/permission failures from transient errors to avoid endless revert/retry loops.
@@ -172,6 +180,9 @@ export async function loadPrBranchReview(
 ): Promise<PrBranchReview> {
   if (args.provider === 'gitlab') {
     return loadGitLabBranchReview(deps, args)
+  }
+  if (args.provider === 'gitea') {
+    return loadGiteaBranchReview(deps, args)
   }
   const previousRead = args.previous?.kind === 'found' ? args.previous : null
   // Desktop drops its last PR when the workspace's link changes; a result read under another link is no fallback.
@@ -331,10 +342,14 @@ export function prSidebarDetailsNeedFetch(
 export function prSidebarResourceKey(
   pr: PRInfo,
   provider: PrSidebarProvider = 'github',
-  gitlabProject?: GitLabProjectRef | null
+  gitlabProject?: GitLabProjectRef | null,
+  giteaRepo?: { host: string; owner: string; repo: string } | null
 ): string {
   if (provider === 'gitlab') {
     return gitlabResourceKey(pr.number, gitlabProject, pr.url)
+  }
+  if (provider === 'gitea') {
+    return giteaResourceKey(pr.number, giteaRepo, pr.url)
   }
   const target = resolveGitHubWorkItemTarget({ ...pr, type: 'pr' })
   return target ? githubWorkItemTargetKey(target) : pr.url
