@@ -1,4 +1,4 @@
-import type { PrSidebarState } from './mobile-pr-sidebar-state'
+import type { PrSidebarProvider, PrSidebarState } from './mobile-pr-sidebar-state'
 
 // Keep sidebar decisions pure and RN-free for Node tests.
 
@@ -41,4 +41,24 @@ export type PrSidebarRenderBranch = 'loading' | 'error' | 'blocked' | 'ready' | 
 // Maps the controller's state machine to a render branch the shell switches on.
 export function prSidebarRenderBranch(state: PrSidebarState): PrSidebarRenderBranch {
   return state.kind
+}
+
+/** Keep the repository's "All pull requests" entry reachable on Gitea even when the branch lookup fails or is empty. */
+export function shouldShowGiteaAllPullRequestsEntry(args: {
+  provider: PrSidebarProvider
+  branch: PrSidebarRenderBranch
+  actionsBlocked?: boolean
+}): boolean {
+  if (args.provider !== 'gitea') {
+    return false
+  }
+  if (args.actionsBlocked) {
+    return true
+  }
+  return (
+    args.branch === 'ready' ||
+    args.branch === 'none' ||
+    args.branch === 'error' ||
+    args.branch === 'blocked'
+  )
 }

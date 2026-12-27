@@ -7,7 +7,10 @@ import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import type { PrSidebarData } from './mobile-pr-sidebar-state'
 import { isPrSidebarDetailsPlaceholder } from './mobile-pr-sidebar-state'
-import { prSidebarRenderBranch } from './mobile-pr-sidebar-presentation'
+import {
+  prSidebarRenderBranch,
+  shouldShowGiteaAllPullRequestsEntry
+} from './mobile-pr-sidebar-presentation'
 import { ListGroup, ListRow, LIST_LEADING_INSET } from '../../../components/list/ListGroup'
 import { MiddleEllipsisText } from '../../../components/text/MiddleEllipsisText'
 import { useNow } from '../../../hooks/use-now'
@@ -74,6 +77,17 @@ export function MobilePrTabBody({
   const t = useMobileTranslation()
   const { state, actions } = tab
   const branch = prSidebarRenderBranch(state)
+  const container = [styles.container, grouped && styles.containerGrouped]
+  const showGiteaAllPrs = shouldShowGiteaAllPullRequestsEntry({
+    provider: tab.provider,
+    branch,
+    actionsBlocked: Boolean(actions.blocked)
+  })
+  const giteaAllPrsFallback = showGiteaAllPrs ? (
+    <ListGroup>
+      <GiteaPrListEntryRow tab={tab} />
+    </ListGroup>
+  ) : null
 
   const blockedFallback =
     tab.provider === 'gitlab'
@@ -92,11 +106,31 @@ export function MobilePrTabBody({
         : t('components.prSidebar.loading', 'Loading pull request…')
     return <MobileStateView loading title={title} />
   }
+  const wrapFallback = (content: ReactNode) =>
+    !showGiteaAllPrs ? (
+      content
+    ) : (
+      <View style={container}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[
+            styles.content,
+            styles.contentFill,
+            !footer && { paddingBottom: bottomInset }
+          ]}
+        >
+          {content}
+          {giteaAllPrsFallback}
+        </ScrollView>
+        {footer}
+      </View>
+    )
   if (branch === 'error') {
-    return (
+    return wrapFallback(
       <MobileLoadErrorState
         error={state.kind === 'error' ? state.message : null}
         onRetry={onRetry}
+        bottomInset={showGiteaAllPrs ? 0 : undefined}
       />
     )
   }
@@ -106,7 +140,7 @@ export function MobilePrTabBody({
   if (branch === 'blocked' || actions.blocked) {
     // Permanent block: render directly so the user sees why without a misleading Retry button.
     const message = actions.blocked ?? (state.kind === 'blocked' ? state.message : blockedFallback)
-    return (
+    return wrapFallback(
       <View style={styles.stateArea}>
         <Text style={styles.blockedText}>{message}</Text>
       </View>
@@ -136,7 +170,6 @@ export function MobilePrTabBody({
         </Pressable>
       </View>
     ) : null
-  const container = [styles.container, grouped && styles.containerGrouped]
   if (branch === 'none') {
     return (
       <View style={container}>
@@ -151,6 +184,7 @@ export function MobilePrTabBody({
         >
           {refreshFailed}
           <PrTabEmptyState tab={tab} branchCompare={branchCompare} />
+          {giteaAllPrsFallback}
         </ScrollView>
         {footer}
       </View>
