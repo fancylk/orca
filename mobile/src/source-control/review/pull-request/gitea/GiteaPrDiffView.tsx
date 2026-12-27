@@ -29,8 +29,8 @@ import {
   type HighlightedGiteaSegment
 } from './gitea-pr-diff-model'
 
-// Room for the floating file-to-file bar, so the last line can scroll clear of it.
-const FOOTER_CLEARANCE = 76
+// Room for the docked file-to-file footer bar, so the last line can scroll clear of it.
+const FOOTER_CLEARANCE = 92
 
 type Props = {
   file: GiteaPrDiffFile

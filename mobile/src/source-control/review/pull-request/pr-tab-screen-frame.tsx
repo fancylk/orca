@@ -19,15 +19,19 @@ export type ScreenProps = {
 
 export function ScreenFrame({
   title,
+  fileTitle = false,
   subtitle,
+  center,
   onBack,
   backLabel,
   trailing,
   children,
   footer
 }: {
-  title: string
+  title?: string
+  fileTitle?: boolean
   subtitle?: string
+  center?: ReactNode
   onBack: () => void
   backLabel?: string
   trailing?: ReactNode
@@ -50,7 +54,9 @@ export function ScreenFrame({
             />
           }
           title={title}
+          fileTitle={fileTitle}
           subtitle={subtitle}
+          center={center}
           trailing={trailing}
         />
       </SafeAreaView>

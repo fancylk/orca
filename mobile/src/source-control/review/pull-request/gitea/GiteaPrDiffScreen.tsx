@@ -1,43 +1,48 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { Pressable, Text, View } from 'react-native'
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  Space,
-  WrapText
-} from 'lucide-react-native'
-import type { GiteaPrDiffFile } from '../../../../../../src/shared/source-control/gitea/gitea-pr-types'
+import { useMemo, useState } from 'react'
+import { Space, WrapText } from 'lucide-react-native'
+import type {
+  GiteaPrDiffFile,
+  GiteaPrFile
+} from '../../../../../../src/shared/source-control/gitea/gitea-pr-types'
 import { useHostQuery } from '../../../../query/host-query'
 import { useWorkspaceExecutionHost } from '../../../../navigation/workspace-execution-host'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
-import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
-import { pressedStyle, radii, spacing, type } from '../../../../theme/mobile-theme'
-import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
+import { NavBarTitleButton } from '../../../../components/nav-bar/NavBar'
 import { NavBarButton } from '../../../../components/nav-bar/NavBarButton'
 import {
   MobileLoadErrorState,
   MobileStateView
 } from '../../../../components/feedback/MobileStateView'
-import { openExternalLink } from '../../../../platform/external-links/external-link'
 import { triggerSelection } from '../../../../platform/haptics/haptics'
 import { ScreenFrame } from '../pr-tab-screen-frame'
-import { giteaFileBase, giteaFileDir, GITEA_FILE_STATUS_LABEL } from './gitea-pr-files-model'
+import { giteaFileBase, giteaFileDir } from './gitea-pr-files-model'
 import { GiteaPrDiffView } from './GiteaPrDiffView'
+import {
+  GiteaPrDiffFileHeader,
+  GiteaPrDiffFilesDrawer,
+  GiteaPrDiffFooter
+} from './GiteaPrDiffChrome'
 import { readyPrData, type MobilePrTab } from '../use-mobile-pr-tab'
 import { giteaPrDiffQuery } from '../mobile-gitea-pr-queries'
-import { useGiteaViewedFiles } from './gitea-pr-viewed-store'
+import { useGiteaViewedFiles, type GiteaViewedScope } from './gitea-pr-viewed-store'
+
+const NO_FILES: readonly GiteaPrFile[] = []
 
 type BodyProps = {
   filePath: string
   file: GiteaPrDiffFile | null
+  files?: readonly GiteaPrFile[]
+  filesIncomplete?: boolean
+  viewedScope?: GiteaViewedScope | null
+  currentIndex?: number
   loading: boolean
   error: string | null
   onRetry: () => void
   onExpand: () => void
   viewed: boolean
   onToggleViewed: () => void
+  onMarkViewedAndNext?: () => void
+  onSelectFile?: (filePath: string) => void
   hasPrev: boolean
   hasNext: boolean
   onPrev: () => void
@@ -48,16 +53,22 @@ type BodyProps = {
   bottomInset: number
 }
 
-/** One file's diff: its path pinned under the bar, and the file-to-file controls floating below. */
+/** One file's diff: tappable title picker in the nav bar, file meta pinned under it, and native next-file footer below. */
 export function GiteaPrDiffScreenBody({
   filePath,
   file,
+  files = NO_FILES,
+  filesIncomplete = false,
+  viewedScope = null,
+  currentIndex = -1,
   loading,
   error,
   onRetry,
   onExpand,
   viewed,
   onToggleViewed,
+  onMarkViewedAndNext,
+  onSelectFile,
   hasPrev,
   hasNext,
   onPrev,
@@ -66,173 +77,132 @@ export function GiteaPrDiffScreenBody({
   url,
   bottomInset
 }: BodyProps) {
-  const styles = useThemedStyles(stylesSheet)
-  const colors = useMobileColors()
   const t = useMobileTranslation()
   const [wrap, setWrap] = useState(true)
   const [hideWhitespace, setHideWhitespace] = useState(false)
-  const additions = file?.additions ?? 0
-  const deletions = file?.deletions ?? 0
-  const status = file?.status ?? 'modified'
-  return (
-    <ScreenFrame
-      title={giteaFileBase(filePath)}
-      subtitle={giteaFileDir(filePath) === '.' ? undefined : giteaFileDir(filePath)}
-      onBack={onBack}
-      backLabel={t('pullRequest.gitea.backToFiles', 'Back to files')}
-      trailing={
-        <>
-          <NavBarButton
-            icon={WrapText}
-            active={wrap}
-            onPress={() => {
-              triggerSelection()
-              setWrap((value) => !value)
-            }}
-            accessibilityLabel={
-              wrap
-                ? t('pullRequest.gitea.scrollSideways', 'Scroll long lines sideways')
-                : t('pullRequest.gitea.wrapLines', 'Wrap long lines')
-            }
-          />
-          <NavBarButton
-            icon={Space}
-            active={hideWhitespace}
-            onPress={() => {
-              triggerSelection()
-              setHideWhitespace((value) => !value)
-            }}
-            accessibilityLabel={t('pullRequest.gitea.hideWhitespace', 'Hide whitespace changes')}
-          />
-          {url ? (
-            <NavBarButton
-              icon={ExternalLink}
-              onPress={() => openExternalLink(url)}
-              accessibilityLabel={t('pullRequest.gitea.openInBrowser', 'Open in browser')}
-            />
-          ) : null}
-        </>
-      }
-      footer={
-        <View style={[styles.footer, { bottom: Math.max(bottomInset, spacing.lg) }]}>
-          <FooterButton
-            onPress={onPrev}
-            disabled={!hasPrev}
-            label={t('pullRequest.gitea.previous', 'Previous')}
-            icon={<ChevronLeft size={18} color={colors.textPrimary} strokeWidth={2.2} />}
-            accessibilityLabel={t('pullRequest.gitea.previousFile', 'Previous file')}
-          />
-          <Pressable
-            style={({ pressed }) => [
-              styles.footerButton,
-              styles.footerViewed,
-              pressed && pressedStyle,
-              viewed && styles.footerViewedOn
-            ]}
-            onPress={() => {
-              triggerSelection()
-              onToggleViewed()
-            }}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: viewed }}
-            accessibilityLabel={
-              viewed
-                ? t('pullRequest.gitea.markUnviewed', 'Mark as not viewed')
-                : t('pullRequest.gitea.markViewed', 'Mark as viewed')
-            }
-          >
-            <Check
-              size={16}
-              color={viewed ? colors.statusGreen : colors.textPrimary}
-              strokeWidth={2.4}
-            />
-            <Text style={styles.footerText}>
-              {viewed
-                ? t('pullRequest.gitea.viewed', 'Viewed')
-                : t('pullRequest.gitea.markViewedShort', 'Mark viewed')}
-            </Text>
-          </Pressable>
-          <FooterButton
-            onPress={onNext}
-            disabled={!hasNext}
-            label={t('pullRequest.gitea.next', 'Next')}
-            icon={<ChevronRight size={18} color={colors.textPrimary} strokeWidth={2.2} />}
-            iconAfter
-            accessibilityLabel={t('pullRequest.gitea.nextFile', 'Next file')}
-          />
-        </View>
-      }
-    >
-      <View style={styles.fileHeader}>
-        <Text
-          style={[
-            styles.status,
-            file?.status === 'added' && styles.statusAdded,
-            file?.status === 'removed' && styles.statusDeleted
-          ]}
-        >
-          {GITEA_FILE_STATUS_LABEL[status]}
-        </Text>
-        <Text style={styles.fileHeaderPath} numberOfLines={1}>
-          {filePath}
-        </Text>
-        <Text style={styles.fileHeaderStats}>
-          <Text style={styles.additions}>+{additions}</Text>
-          <Text style={styles.deletions}> −{deletions}</Text>
-        </Text>
-      </View>
-      {file ? (
-        <GiteaPrDiffView
-          file={file}
-          wrap={wrap}
-          hideWhitespace={hideWhitespace}
-          onExpand={onExpand}
-        />
-      ) : loading ? (
-        <MobileStateView loading title={t('pullRequest.gitea.loadingDiff', 'Loading diff…')} />
-      ) : error ? (
-        <MobileLoadErrorState error={error} onRetry={onRetry} />
-      ) : (
-        <MobileStateView
-          title={t('pullRequest.gitea.diffNotFound', 'This file has no diff on Gitea.')}
-        />
-      )}
-    </ScreenFrame>
-  )
-}
+  const [filesSheetOpen, setFilesSheetOpen] = useState(false)
+  const fileName = giteaFileBase(filePath)
+  const dir = giteaFileDir(filePath)
+  const subtitleLead = dir === '.' ? undefined : dir
+  const positionText =
+    currentIndex >= 0 && files.length > 0
+      ? t('chat.ask.previewPosition', '{{current}} of {{total}}', {
+          current: currentIndex + 1,
+          total: files.length
+        })
+      : undefined
+  const canJumpFiles = files.length > 0 && onSelectFile !== undefined
 
-function FooterButton({
-  onPress,
-  disabled,
-  label,
-  icon,
-  iconAfter = false,
-  accessibilityLabel
-}: {
-  onPress: () => void
-  disabled: boolean
-  label: string
-  icon: ReactNode
-  iconAfter?: boolean
-  accessibilityLabel: string
-}) {
-  const styles = useThemedStyles(stylesSheet)
   return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.footerButton,
-        pressed && pressedStyle,
-        disabled && styles.footerDisabled
-      ]}
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-    >
-      {!iconAfter ? icon : null}
-      <Text style={styles.footerText}>{label}</Text>
-      {iconAfter ? icon : null}
-    </Pressable>
+    <>
+      <ScreenFrame
+        {...(canJumpFiles
+          ? {
+              center: (
+                <NavBarTitleButton
+                  title={fileName}
+                  fileTitle
+                  subtitle={positionText ?? subtitleLead}
+                  subtitleLead={positionText ? subtitleLead : undefined}
+                  onPress={() => {
+                    triggerSelection()
+                    setFilesSheetOpen(true)
+                  }}
+                  accessibilityLabel={t(
+                    'components.diffReviewHeader.jumpToFile',
+                    '{{fileName}}, jump to another file',
+                    { fileName }
+                  )}
+                />
+              )
+            }
+          : {
+              title: fileName,
+              fileTitle: true,
+              subtitle: subtitleLead
+            })}
+        onBack={onBack}
+        backLabel={t('pullRequest.gitea.backToFiles', 'Back to files')}
+        // Keep strictly two trailing buttons so NavBar's side budget never collides with long file titles.
+        trailing={
+          <>
+            <NavBarButton
+              icon={WrapText}
+              active={wrap}
+              onPress={() => {
+                triggerSelection()
+                setWrap((value) => !value)
+              }}
+              accessibilityLabel={
+                wrap
+                  ? t('pullRequest.gitea.scrollSideways', 'Scroll long lines sideways')
+                  : t('pullRequest.gitea.wrapLines', 'Wrap long lines')
+              }
+            />
+            <NavBarButton
+              icon={Space}
+              active={hideWhitespace}
+              onPress={() => {
+                triggerSelection()
+                setHideWhitespace((value) => !value)
+              }}
+              accessibilityLabel={t('pullRequest.gitea.hideWhitespace', 'Hide whitespace changes')}
+            />
+          </>
+        }
+        footer={
+          <GiteaPrDiffFooter
+            viewed={viewed}
+            hasPrev={hasPrev}
+            hasNext={hasNext}
+            onPrev={onPrev}
+            onNext={onNext}
+            onToggleViewed={onToggleViewed}
+            onMarkViewedAndNext={onMarkViewedAndNext}
+            bottomInset={bottomInset}
+          />
+        }
+      >
+        <GiteaPrDiffFileHeader
+          filePath={filePath}
+          file={file}
+          viewed={viewed}
+          url={url}
+          onToggleViewed={onToggleViewed}
+        />
+        {file ? (
+          <GiteaPrDiffView
+            file={file}
+            wrap={wrap}
+            hideWhitespace={hideWhitespace}
+            onExpand={onExpand}
+          />
+        ) : loading ? (
+          <MobileStateView loading title={t('pullRequest.gitea.loadingDiff', 'Loading diff…')} />
+        ) : error ? (
+          <MobileLoadErrorState error={error} onRetry={onRetry} />
+        ) : (
+          <MobileStateView
+            title={t('pullRequest.gitea.diffNotFound', 'This file has no diff on Gitea.')}
+          />
+        )}
+      </ScreenFrame>
+      {canJumpFiles ? (
+        <GiteaPrDiffFilesDrawer
+          visible={filesSheetOpen}
+          files={files}
+          filesIncomplete={filesIncomplete}
+          viewedScope={viewedScope}
+          currentFilePath={filePath}
+          bottomInset={bottomInset}
+          onClose={() => setFilesSheetOpen(false)}
+          onSelectFile={(pickedPath) => {
+            setFilesSheetOpen(false)
+            onSelectFile(pickedPath)
+          }}
+        />
+      ) : null}
+    </>
   )
 }
 
@@ -284,12 +254,25 @@ export function GiteaPrDiffScreen({
     <GiteaPrDiffScreenBody
       filePath={filePath}
       file={file}
+      files={files}
+      filesIncomplete={data?.giteaFilesIncomplete ?? false}
+      viewedScope={viewedScope}
+      currentIndex={index}
       loading={diffQuery.isFetching}
       error={diffQuery.error ? diffQuery.error.message : null}
       onRetry={() => void diffQuery.refetch()}
       onExpand={() => setExpandedFor(filePath)}
       viewed={isViewed}
       onToggleViewed={() => current && setViewed(current.path, !isViewed)}
+      onMarkViewedAndNext={
+        current && next
+          ? () => {
+              setViewed(current.path, true)
+              tab.openDiffScreen(next.path)
+            }
+          : undefined
+      }
+      onSelectFile={tab.openDiffScreen}
       hasPrev={prev !== undefined}
       hasNext={next !== undefined}
       onPrev={() => prev && tab.openDiffScreen(prev.path)}
@@ -300,57 +283,3 @@ export function GiteaPrDiffScreen({
     />
   )
 }
-
-const stylesSheet = themedStyleSheet((colors) => ({
-  fileHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.bgRaised
-  },
-  status: {
-    width: 18,
-    textAlign: 'center',
-    ...type.codeDense,
-    fontWeight: '700',
-    color: colors.textMuted
-  },
-  statusAdded: { color: colors.gitDecorationAdded },
-  statusDeleted: { color: colors.gitDecorationDeleted },
-  fileHeaderPath: { ...type.rowSubtitle, color: colors.textPrimary, flexShrink: 1 },
-  fileHeaderStats: { ...type.rowValue, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
-  additions: { color: colors.gitDecorationAdded },
-  deletions: { color: colors.gitDecorationDeleted },
-  footer: {
-    position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.floating,
-    backgroundColor: colors.sheetSurface,
-    borderWidth: 1,
-    borderColor: colors.floatingCardBorder
-  },
-  footerButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xxs,
-    minHeight: 40
-  },
-  footerViewed: {
-    borderRadius: radii.control,
-    paddingHorizontal: spacing.sm,
-    backgroundColor: colors.translucentFill
-  },
-  footerViewedOn: { backgroundColor: colors.diffAddedBg },
-  footerDisabled: { opacity: 0.35 },
-  footerText: { ...type.buttonCompact, color: colors.textPrimary }
-}))

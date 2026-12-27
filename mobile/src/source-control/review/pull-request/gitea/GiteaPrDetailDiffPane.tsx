@@ -1,8 +1,6 @@
 import { useMemo } from 'react'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { readHostQueryLive, useHostQuery } from '../../../../query/host-query'
-import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { useWorkspaceExecutionHost } from '../../../../navigation/workspace-execution-host'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import {
@@ -43,7 +41,6 @@ export function GiteaPrDetailDiffPane({
   onBack: () => void
   onChangeFile: (filePath: string) => void
 }) {
-  const styles = useThemedStyles(stylesSheet)
   const queryClient = useQueryClient()
   const exec = useWorkspaceExecutionHost() ?? 'local'
   const normalizedSubmodule = normalizeGiteaSubmoduleKey(submodulePath) || undefined
@@ -69,37 +66,47 @@ export function GiteaPrDetailDiffPane({
   const current = index !== -1 ? files[index] : undefined
   const prev = index > 0 ? files[index - 1] : undefined
   const next = index !== -1 ? files[index + 1] : undefined
+  const viewedScope = headSha ? { hostId, repo: details.gitea.repo, number, headSha } : null
   return (
-    <SafeAreaView edges={['top']} style={styles.fill}>
-      <GiteaPrDiffScreenBody
-        filePath={filePath}
-        file={query.data?.file ?? null}
-        loading={query.isFetching}
-        error={query.error ? query.error.message : null}
-        onRetry={() => void query.refetch()}
-        onExpand={() =>
-          client &&
-          readHostQueryLive(
-            queryClient,
-            giteaPrDiffQuery,
-            { hostId, client },
-            target,
-            { ...input, expand: true },
-            { replace: true }
-          ).catch(() => undefined)
-        }
-        viewed={current ? viewed.has(current.path) : false}
-        onToggleViewed={() => current && setViewed(current.path, !viewed.has(current.path))}
-        hasPrev={prev !== undefined}
-        hasNext={next !== undefined}
-        onPrev={() => prev && onChangeFile(prev.path)}
-        onNext={() => next && onChangeFile(next.path)}
-        onBack={onBack}
-        url={current?.url ?? null}
-        bottomInset={bottomInset}
-      />
-    </SafeAreaView>
+    <GiteaPrDiffScreenBody
+      filePath={filePath}
+      file={query.data?.file ?? null}
+      files={files}
+      filesIncomplete={details.filesIncomplete}
+      viewedScope={viewedScope}
+      currentIndex={index}
+      loading={query.isFetching}
+      error={query.error ? query.error.message : null}
+      onRetry={() => void query.refetch()}
+      onExpand={() =>
+        client &&
+        readHostQueryLive(
+          queryClient,
+          giteaPrDiffQuery,
+          { hostId, client },
+          target,
+          { ...input, expand: true },
+          { replace: true }
+        ).catch(() => undefined)
+      }
+      viewed={current ? viewed.has(current.path) : false}
+      onToggleViewed={() => current && setViewed(current.path, !viewed.has(current.path))}
+      onMarkViewedAndNext={
+        current && next
+          ? () => {
+              setViewed(current.path, true)
+              onChangeFile(next.path)
+            }
+          : undefined
+      }
+      onSelectFile={onChangeFile}
+      hasPrev={prev !== undefined}
+      hasNext={next !== undefined}
+      onPrev={() => prev && onChangeFile(prev.path)}
+      onNext={() => next && onChangeFile(next.path)}
+      onBack={onBack}
+      url={current?.url ?? null}
+      bottomInset={bottomInset}
+    />
   )
 }
-
-const stylesSheet = themedStyleSheet(() => ({ fill: { flex: 1 } }))

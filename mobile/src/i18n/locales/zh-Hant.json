@@ -4149,15 +4149,12 @@
       "detachedBodyWithSha": "此存放庫目前檢出於提交 {{sha}}，請瀏覽下方全部 PR。",
       "detachedBody": "此存放庫目前未處於分支上，請瀏覽下方全部 PR。",
       "mergeConflicting": "此 PR 與其目標分支存在衝突。",
-      "openInBrowser": "在瀏覽器中開啟",
       "closedWithoutMerge": "已關閉，未合併。",
       "mergeChecking": "Gitea 仍在檢查此 PR 是否可以合併。",
       "mergeable": "可合併 · 預設方式：{{method}}",
       "loadingChecks": "正在載入檢查…",
       "checksIncomplete": "部分檢查無法載入。",
       "actionsUnavailable": "此伺服器不提供 Actions 執行記錄。",
-      "review": "審查",
-      "mergeability": "合併",
       "pullRequest": "PR",
       "overviewTab": "概觀",
       "filesTab": "檔案",
@@ -4165,13 +4162,11 @@
       "scrollSideways": "長行左右捲動",
       "wrapLines": "長行自動換行",
       "hideWhitespace": "隱藏空白字元變更",
-      "previous": "上一個",
       "previousFile": "上一個檔案",
       "markUnviewed": "標示為未檢視",
       "markViewed": "標示為已檢視",
       "viewed": "已檢視",
       "markViewedShort": "標示已檢視",
-      "next": "下一個",
       "nextFile": "下一個檔案",
       "loadingDiff": "正在載入差異…",
       "diffNotFound": "此檔案在 Gitea 上沒有差異。",
@@ -4224,6 +4219,13 @@
       "markDraftUnsupported": "尚不支援在手機上將 Gitea PR 標示為草稿。",
       "reviewersUnsupported": "尚不支援在手機上要求 Gitea 審查者。",
       "rerunUnsupported": "尚不支援在手機上重新執行 Gitea 檢查。"
+    },
+    "giteaMergeState": {
+      "changesRequestedHint": "審查者要求修改此拉取請求。",
+      "reviewRequiredHint": "此拉取請求需要先取得審查核准才能合併。",
+      "mergeableChecksFailedHint": "Gitea 顯示此拉取請求可合併，但部分檢查失敗。",
+      "mergeableChecksPendingHint": "Gitea 顯示此拉取請求可合併，但檢查仍在執行。",
+      "mergeableHint": "Gitea 顯示此拉取請求可以合併。"
     }
   },
   "session": {

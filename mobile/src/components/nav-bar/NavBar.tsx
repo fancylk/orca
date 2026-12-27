@@ -341,6 +341,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   center: {
     flexShrink: 1,
+    minWidth: 0,
     maxWidth: '62%',
     alignItems: 'center'
   },
@@ -387,7 +388,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
     maxWidth: '100%'
   },
   titleButtonText: {
-    flexShrink: 1
+    flexShrink: 1,
+    minWidth: 0
   },
   fileTitle: {
     maxWidth: '100%'

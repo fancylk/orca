@@ -2706,15 +2706,12 @@
       "detachedBodyWithSha": "This repository is checked out at commit {{sha}}. Browse all pull requests below.",
       "detachedBody": "This repository is not on a branch. Browse all pull requests below.",
       "mergeConflicting": "This pull request conflicts with its base branch.",
-      "openInBrowser": "Open in browser",
       "closedWithoutMerge": "Closed without merging.",
       "mergeChecking": "Gitea is still checking whether this can be merged.",
       "mergeable": "Mergeable · {{method}} by default",
       "loadingChecks": "Loading checks…",
       "checksIncomplete": "Some checks could not be loaded.",
       "actionsUnavailable": "Actions runs are not available on this server.",
-      "review": "Review",
-      "mergeability": "Merge",
       "pullRequest": "Pull request",
       "overviewTab": "Overview",
       "filesTab": "Files",
@@ -2722,13 +2719,11 @@
       "scrollSideways": "Scroll long lines sideways",
       "wrapLines": "Wrap long lines",
       "hideWhitespace": "Hide whitespace changes",
-      "previous": "Previous",
       "previousFile": "Previous file",
       "markUnviewed": "Mark as not viewed",
       "markViewed": "Mark as viewed",
       "viewed": "Viewed",
       "markViewedShort": "Mark viewed",
-      "next": "Next",
       "nextFile": "Next file",
       "loadingDiff": "Loading diff…",
       "diffNotFound": "This file has no diff on Gitea.",
@@ -2781,6 +2776,13 @@
       "markDraftUnsupported": "Marking a Gitea pull request as draft is not available on the phone yet.",
       "reviewersUnsupported": "Requesting Gitea reviewers is not available on the phone yet.",
       "rerunUnsupported": "Rerunning Gitea checks is not available on the phone yet."
+    },
+    "giteaMergeState": {
+      "changesRequestedHint": "A reviewer requested changes on this pull request.",
+      "reviewRequiredHint": "Review approval is required before this pull request can merge.",
+      "mergeableChecksFailedHint": "Gitea says this pull request can merge, but some checks failed.",
+      "mergeableChecksPendingHint": "Gitea says this pull request can merge, but checks are still running.",
+      "mergeableHint": "Gitea says this pull request can merge."
     }
   },
   "workspace": {

@@ -4149,15 +4149,12 @@
       "detachedBodyWithSha": "此仓库当前检出于提交 {{sha}}，请浏览下方全部 PR。",
       "detachedBody": "此仓库当前未处于分支上，请浏览下方全部 PR。",
       "mergeConflicting": "此 PR 与其目标分支存在冲突。",
-      "openInBrowser": "在浏览器中打开",
       "closedWithoutMerge": "已关闭，未合并。",
       "mergeChecking": "Gitea 仍在检查此 PR 是否可以合并。",
       "mergeable": "可合并 · 默认方式：{{method}}",
       "loadingChecks": "正在加载检查…",
       "checksIncomplete": "部分检查无法加载。",
       "actionsUnavailable": "此服务器不提供 Actions 运行记录。",
-      "review": "评审",
-      "mergeability": "合并",
       "pullRequest": "PR",
       "overviewTab": "概览",
       "filesTab": "文件",
@@ -4165,13 +4162,11 @@
       "scrollSideways": "长行左右滚动",
       "wrapLines": "长行自动换行",
       "hideWhitespace": "隐藏空白字符更改",
-      "previous": "上一个",
       "previousFile": "上一个文件",
       "markUnviewed": "标记为未查看",
       "markViewed": "标记为已查看",
       "viewed": "已查看",
       "markViewedShort": "标记已查看",
-      "next": "下一个",
       "nextFile": "下一个文件",
       "loadingDiff": "正在加载差异…",
       "diffNotFound": "此文件在 Gitea 上没有差异。",
@@ -4224,6 +4219,13 @@
       "markDraftUnsupported": "暂不支持在手机上将 Gitea PR 标记为草稿。",
       "reviewersUnsupported": "暂不支持在手机上请求 Gitea 评审人。",
       "rerunUnsupported": "暂不支持在手机上重新运行 Gitea 检查。"
+    },
+    "giteaMergeState": {
+      "changesRequestedHint": "评审者要求修改此拉取请求。",
+      "reviewRequiredHint": "此拉取请求需要获得评审批准后才能合并。",
+      "mergeableChecksFailedHint": "Gitea 显示此拉取请求可合并，但部分检查失败。",
+      "mergeableChecksPendingHint": "Gitea 显示此拉取请求可合并，但检查仍在运行。",
+      "mergeableHint": "Gitea 显示此拉取请求可以合并。"
     }
   },
   "session": {
