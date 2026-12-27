@@ -3,12 +3,10 @@ import type { UnvalidatedRpcRequestPort } from '../../../transport/rpc/unvalidat
 import { fetchMergeGiteaPr } from './mobile-gitea-pr-rpc'
 import type { PrActionMutations } from './actions/pr-action-mutation-contract'
 
-const refused = (message: string) => async (): Promise<{ ok: false; error: string }> => ({
-  ok: false,
-  error: message
-})
-
-/** Merging is the one write V1 offers for Gitea; every other action says so instead of failing silently. */
+/**
+ * Merging is the one write V1 offers for Gitea; every other action says so instead of failing silently.
+ * Each refusal reads its language when the action runs, never while the tab builds its handlers.
+ */
 export function createGiteaPrActionMutations(
   client: UnvalidatedRpcRequestPort,
   worktreeId: string
@@ -20,47 +18,54 @@ export function createGiteaPrActionMutations(
         method: args.method ?? null,
         expectedHeadSha: args.expectedHeadSha ?? null
       }),
-    setPRAutoMerge: refused(
-      translate(
+    setPRAutoMerge: async () => ({
+      ok: false,
+      error: translate(
         'pullRequest.giteaActions.autoMergeUnsupported',
         'Auto-merge is not available for Gitea pull requests.'
       )
-    ),
-    updatePRState: refused(
-      translate(
+    }),
+    updatePRState: async () => ({
+      ok: false,
+      error: translate(
         'pullRequest.giteaActions.stateUnsupported',
         'Closing or reopening a Gitea pull request is not available on the phone yet.'
       )
-    ),
-    markReadyForReview: refused(
-      translate(
+    }),
+    markReadyForReview: async () => ({
+      ok: false,
+      error: translate(
         'pullRequest.giteaActions.markReadyUnsupported',
         'Marking a Gitea pull request ready is not available on the phone yet.'
       )
-    ),
-    markDraft: refused(
-      translate(
+    }),
+    markDraft: async () => ({
+      ok: false,
+      error: translate(
         'pullRequest.giteaActions.markDraftUnsupported',
         'Marking a Gitea pull request as draft is not available on the phone yet.'
       )
-    ),
-    requestReviewers: refused(
-      translate(
+    }),
+    requestReviewers: async () => ({
+      ok: false,
+      error: translate(
         'pullRequest.giteaActions.reviewersUnsupported',
         'Requesting Gitea reviewers is not available on the phone yet.'
       )
-    ),
-    removeReviewers: refused(
-      translate(
+    }),
+    removeReviewers: async () => ({
+      ok: false,
+      error: translate(
         'pullRequest.giteaActions.reviewersUnsupported',
         'Requesting Gitea reviewers is not available on the phone yet.'
       )
-    ),
-    rerunChecks: refused(
-      translate(
+    }),
+    rerunChecks: async () => ({
+      ok: false,
+      error: translate(
         'pullRequest.giteaActions.rerunUnsupported',
         'Rerunning Gitea checks is not available on the phone yet.'
       )
-    )
+    })
   }
 }

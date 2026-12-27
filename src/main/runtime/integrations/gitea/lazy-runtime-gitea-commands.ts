@@ -1,4 +1,4 @@
-import type { Repo } from '../../../../shared/repository/repo-types'
+import type { Repo } from '#shared/repository/repo-types'
 import type { RuntimeGiteaCommands } from './runtime-gitea-commands'
 
 type GiteaSurface = Pick<RuntimeGiteaCommands, Exclude<keyof RuntimeGiteaCommands, 'constructor'>>

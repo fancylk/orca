@@ -10,11 +10,13 @@ import type {
   SourceControlNextStep,
   SourceControlNextStepReview
 } from '../../../../src/shared/source-control/decisions/source-control-next-step-decision'
-import type { PrSidebarState } from '../review/pull-request/mobile-pr-sidebar-state'
+import type {
+  PrSidebarProvider,
+  PrSidebarState
+} from '../review/pull-request/mobile-pr-sidebar-state'
 import { presentPrMerge } from '../review/pull-request/actions/pr-actions-state'
 import type { MobileCreatePrAction } from '../review/creation/mobile-create-pr-action'
 import type { MobileSourceControlPrimaryAction } from '../workflows/mobile-source-control-primary-action'
-import type { PrSidebarProvider } from '../review/pull-request/mobile-pr-sidebar-state'
 
 // String keys keep native lucide imports out of this module.
 export type MobileNextStepIcon =

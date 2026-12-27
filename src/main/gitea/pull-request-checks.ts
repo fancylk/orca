@@ -1,5 +1,5 @@
-import type { CheckStatus } from '../../shared/github/pull-requests/pull-request-types'
-import type { GiteaPrCheck, GiteaPrChecks } from '../../shared/source-control/gitea/gitea-pr-types'
+import type { CheckStatus } from '#shared/github/pull-requests/pull-request-types'
+import type { GiteaPrCheck, GiteaPrChecks } from '#shared/source-control/gitea/gitea-pr-types'
 import { isGiteaRequestStatus, requestJsonAtBase, requestJsonPageAtBase } from './api-request'
 import { trimmedGiteaText, type RawGiteaPullRequest } from './pull-request-summary'
 import {
@@ -64,23 +64,18 @@ export type GiteaPullRequestChecksArgs = {
 type Conclusion = GiteaPrCheck['conclusion']
 type Phase = GiteaPrCheck['status']
 
-const COMPLETED_CONCLUSIONS: readonly Conclusion[] = [
-  'success',
-  'failure',
-  'cancelled',
-  'timed_out',
-  'neutral',
-  'skipped'
-]
+const COMPLETED_CONCLUSIONS: Record<string, Conclusion> = {
+  success: 'success',
+  failure: 'failure',
+  cancelled: 'cancelled',
+  timed_out: 'timed_out',
+  neutral: 'neutral',
+  skipped: 'skipped'
+}
 
 function completed(conclusion: string | null | undefined): [Phase, Conclusion] {
   const value = conclusion?.toLowerCase()
-  return [
-    'completed',
-    value && (COMPLETED_CONCLUSIONS as readonly string[]).includes(value)
-      ? (value as Conclusion)
-      : 'neutral'
-  ]
+  return ['completed', (value !== undefined && COMPLETED_CONCLUSIONS[value]) || 'neutral']
 }
 
 /** A commit status row; `running` is still a pass in progress, so it stays pending. */

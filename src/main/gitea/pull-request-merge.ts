@@ -1,7 +1,7 @@
 import type {
   GiteaMergeMethod,
   GiteaMergePrResult
-} from '../../shared/source-control/gitea/gitea-pr-types'
+} from '#shared/source-control/gitea/gitea-pr-types'
 import { requestJsonAtBase } from './api-request'
 import { getGiteaAuthConfig, giteaAuthHeadersForBaseUrl } from './auth-config'
 import { trimmedGiteaText, type RawGiteaPullRequest } from './pull-request-summary'
@@ -49,6 +49,7 @@ export function giteaMergeRefusal(
       )
     case 422:
       return refused('rejected', `Gitea rejected the merge.${reason}`)
+    case null:
     default:
       return refused('unknown', `Merge failed${status ? ` (HTTP ${status})` : ''}.${reason}`)
   }
@@ -56,8 +57,10 @@ export function giteaMergeRefusal(
 
 async function readErrorDetail(response: Response): Promise<string | null> {
   try {
-    const body = (await response.json()) as { message?: unknown }
-    return typeof body?.message === 'string' ? trimmedGiteaText(body.message) : null
+    const body: unknown = await response.json()
+    const message =
+      typeof body === 'object' && body !== null && 'message' in body ? body.message : null
+    return typeof message === 'string' ? trimmedGiteaText(message) : null
   } catch {
     return null
   }

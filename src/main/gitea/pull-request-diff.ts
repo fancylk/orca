@@ -4,7 +4,7 @@ import type {
   GiteaPrDiff,
   GiteaPrDiffFile,
   GiteaPrFileStatus
-} from '../../shared/source-control/gitea/gitea-pr-types'
+} from '#shared/source-control/gitea/gitea-pr-types'
 import { requestJsonAtBase, requestTextAtBase } from './api-request'
 import { trimmedGiteaText, type RawGiteaPullRequest } from './pull-request-summary'
 import { resolveGiteaPrRepo, type GiteaLocalGitOptions } from './pull-request-read'
@@ -123,6 +123,23 @@ function finalize(file: ParsedGiteaDiffFile, meta: FileMeta): ParsedGiteaDiffFil
   return { ...file, path, oldPath, status }
 }
 
+/** Reads an `@@` header into a hunk on `file`; a malformed header leaves the reader on the last hunk. */
+function startGiteaHunk(line: string, file: ParsedGiteaDiffFile): GiteaDiffHunk | null {
+  const match = HUNK_RE.exec(line)
+  if (!match) {
+    return null
+  }
+  const hunk = {
+    oldStart: Number(match[1]),
+    oldLines: match[2] === undefined ? 1 : Number(match[2]),
+    newStart: Number(match[3]),
+    newLines: match[4] === undefined ? 1 : Number(match[4]),
+    lines: []
+  }
+  file.hunks.push(hunk)
+  return hunk
+}
+
 /**
  * Splits a pull request's unified diff into files with numbered hunks. Pure, so the reader and its tests share it.
  */
@@ -192,36 +209,22 @@ export function parseGiteaUnifiedDiff(diff: string): ParsedGiteaDiffFile[] {
       } else if (line.startsWith('deleted file mode')) {
         meta.deletedFile = true
       } else if (line.startsWith('@@')) {
-        const match = HUNK_RE.exec(line)
-        if (match) {
-          hunk = {
-            oldStart: Number(match[1]),
-            oldLines: match[2] === undefined ? 1 : Number(match[2]),
-            newStart: Number(match[3]),
-            newLines: match[4] === undefined ? 1 : Number(match[4]),
-            lines: []
-          }
-          file.hunks.push(hunk)
-          oldNumber = hunk.oldStart
-          newNumber = hunk.newStart
+        const started = startGiteaHunk(line, file)
+        if (started) {
+          hunk = started
+          oldNumber = started.oldStart
+          newNumber = started.newStart
         }
       }
       continue
     }
 
     if (line.startsWith('@@')) {
-      const match = HUNK_RE.exec(line)
-      if (match) {
-        hunk = {
-          oldStart: Number(match[1]),
-          oldLines: match[2] === undefined ? 1 : Number(match[2]),
-          newStart: Number(match[3]),
-          newLines: match[4] === undefined ? 1 : Number(match[4]),
-          lines: []
-        }
-        file.hunks.push(hunk)
-        oldNumber = hunk.oldStart
-        newNumber = hunk.newStart
+      const started = startGiteaHunk(line, file)
+      if (started) {
+        hunk = started
+        oldNumber = started.oldStart
+        newNumber = started.newStart
         lastLine = null
       }
       continue

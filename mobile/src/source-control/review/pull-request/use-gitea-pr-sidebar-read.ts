@@ -62,5 +62,3 @@ export function useGiteaPrSidebarRead(args: {
     giteaChecks
   }
 }
-
-export type GiteaPrSidebarRead = ReturnType<typeof useGiteaPrSidebarRead>

@@ -6,7 +6,7 @@ import {
   GiteaPRFiles,
   GiteaListPRs,
   GiteaMergePR
-} from '../../../../../../shared/rpc-contract/source-control/gitea-params'
+} from '#shared/rpc-contract/source-control/gitea-params'
 
 // The token never leaves this host: every method takes a repo selector and returns mapped data only.
 export const GITEA_METHODS = [

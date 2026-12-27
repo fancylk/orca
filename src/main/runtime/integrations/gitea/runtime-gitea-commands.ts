@@ -1,5 +1,5 @@
-import type { Repo } from '../../../../shared/repository/repo-types'
-import { getRepoRoutingConnectionId } from '../../../../shared/execution-host/execution-host'
+import type { Repo } from '#shared/repository/repo-types'
+import { getRepoRoutingConnectionId } from '#shared/execution-host/execution-host'
 import { guardWslUncPathAccess } from '../../../wsl/filesystem/wsl-unc-access-gate'
 import {
   listGiteaPullRequests,
@@ -13,7 +13,7 @@ import {
   type GiteaPullRequestDiffArgs
 } from '../../../gitea/pull-request-diff'
 import { mergeGiteaPullRequest } from '../../../gitea/pull-request-merge'
-import type { GiteaMergeMethod } from '../../../../shared/source-control/gitea/gitea-pr-types'
+import type { GiteaMergeMethod } from '#shared/source-control/gitea/gitea-pr-types'
 
 type LocalGitArgs = [] | [{ wslDistro?: string }]
 

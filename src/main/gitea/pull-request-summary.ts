@@ -1,13 +1,14 @@
-import type { CheckStatus } from '../../shared/github/pull-requests/pull-request-types'
-import type {
-  GiteaMergeMethod,
-  GiteaPrFileStatus,
-  GiteaPrLabel,
-  GiteaPrMergeSettings,
-  GiteaPrRepo,
-  GiteaPrReviewSummary,
-  GiteaPrSummary
-} from '../../shared/source-control/gitea/gitea-pr-types'
+import type { CheckStatus } from '#shared/github/pull-requests/pull-request-types'
+import {
+  GITEA_MERGE_METHODS,
+  type GiteaMergeMethod,
+  type GiteaPrFileStatus,
+  type GiteaPrLabel,
+  type GiteaPrMergeSettings,
+  type GiteaPrRepo,
+  type GiteaPrReviewSummary,
+  type GiteaPrSummary
+} from '#shared/source-control/gitea/gitea-pr-types'
 import {
   mapGiteaMergeable,
   mapGiteaPullRequestState,
@@ -194,30 +195,31 @@ const MERGE_FLAGS: Readonly<Record<GiteaMergeMethod, keyof RawGiteaRepository>> 
 export function mapGiteaMergeSettings(
   repository: RawGiteaRepository | null | undefined
 ): GiteaPrMergeSettings {
-  const allowed = (Object.keys(MERGE_FLAGS) as GiteaMergeMethod[]).filter(
+  const allowed = GITEA_MERGE_METHODS.filter(
     (method) => repository?.[MERGE_FLAGS[method]] !== false
   )
-  const configured = repository?.default_merge_style as GiteaMergeMethod | null | undefined
+  // The server names a style in a free string; only one it allows is taken as the default.
+  const configured = GITEA_MERGE_METHODS.find(
+    (method) => method === repository?.default_merge_style
+  )
   return {
     allowed,
     default: configured && allowed.includes(configured) ? configured : (allowed[0] ?? 'merge')
   }
 }
 
+const GITEA_FILE_STATUS: Record<string, GiteaPrFileStatus> = {
+  deleted: 'removed',
+  typechange: 'changed',
+  added: 'added',
+  modified: 'modified',
+  renamed: 'renamed',
+  copied: 'copied',
+  changed: 'changed',
+  unchanged: 'unchanged'
+}
+
+/** Gitea's own status names; an empty or unknown one reads as a plain modification. */
 export function mapGiteaFileStatus(status: string | null | undefined): GiteaPrFileStatus {
-  switch (status?.toLowerCase()) {
-    case 'deleted':
-      return 'removed'
-    case 'typechange':
-      return 'changed'
-    case 'added':
-    case 'modified':
-    case 'renamed':
-    case 'copied':
-    case 'changed':
-    case 'unchanged':
-      return status.toLowerCase() as GiteaPrFileStatus
-    default:
-      return 'modified'
-  }
+  return GITEA_FILE_STATUS[(status ?? '').toLowerCase()] ?? 'modified'
 }

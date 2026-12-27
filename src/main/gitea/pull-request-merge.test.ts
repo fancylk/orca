@@ -98,7 +98,7 @@ describe('mergeGiteaPullRequest', () => {
       method: 'rebase-merge'
     })
     expect(result).toMatchObject({ ok: false, code: 'not_mergeable' })
-    expect((result as { error: string }).error).toContain('Please try again later')
+    expect(result).toMatchObject({ error: expect.stringContaining('Please try again later') })
   })
 
   it('maps every refusal status', () => {

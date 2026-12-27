@@ -1,4 +1,4 @@
-import type { GiteaPrDetails } from '../../shared/source-control/gitea/gitea-pr-types'
+import type { GiteaPrDetails } from '#shared/source-control/gitea/gitea-pr-types'
 import { requestJsonAtBase, requestJsonPageAtBase } from './api-request'
 import {
   mapGiteaMergeSettings,

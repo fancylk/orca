@@ -9,15 +9,7 @@ import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import type { ConnectionState } from '../../../transport/connection/connection-state'
 import {
   NO_BRANCH,
-  NO_CHECKS,
-  NO_PR,
   prBranchReviewQuery,
-  prChecksQuery,
-  prDetailsQuery,
-  prDetailsRepo,
-  prRepoParams,
-  type PrChecksInput,
-  type PrDetailsInput,
   type PrQueryScope,
   type PrSlice
 } from './mobile-pr-queries'
@@ -29,12 +21,10 @@ import {
 } from './pr-sidebar-slice-operations'
 import {
   isSidebarQueryReadFailed,
-  useGitLabMrSidebarRead,
   useHostedReviewProviderRead,
-  usePrDetailsUpdatedAtSync,
   usePrSidebarDemand
 } from './use-gitlab-mr-sidebar-read'
-import { useGiteaPrSidebarRead } from './use-gitea-pr-sidebar-read'
+import { usePrSidebarProviderReads } from './use-pr-sidebar-provider-reads'
 
 export type PrSidebarControllerInput = {
   hostId: string
@@ -103,106 +93,23 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
   const gitlabProject = review?.kind === 'found' ? (review.gitlabProject ?? null) : null
   const resource = pr ? prSidebarResourceKey(pr, reviewProvider, gitlabProject) : null
 
-  const checksInput = useMemo(
-    (): PrChecksInput | null =>
-      pr && reviewProvider === 'github'
-        ? {
-            ...prRepoParams(pr.prRepo),
-            number: pr.number,
-            // Creating a PR may first commit, so its fetched head is fresher than the cached git status.
-            head: pr.headSha ?? headSha ?? null
-          }
-        : null,
-    [pr, headSha, reviewProvider]
-  )
-  const checksQuery = useHostQuery(prChecksQuery, host, target, checksInput ?? NO_CHECKS, {
-    enabled: demanded && checksInput !== null
-  })
-  const githubChecks = useLastShownData(
-    checksQuery.data,
-    reviewScope && resource && `${reviewScope}\u0000${resource}`
-  )
-
-  const detailsInput = useMemo((): PrDetailsInput | null => {
-    if (!pr || reviewProvider !== 'github') {
-      return null
-    }
-    const repository = prDetailsRepo(pr)
-    return repository ? { ...prRepoParams(repository), number: pr.number } : null
-  }, [pr, reviewProvider])
-  const detailsQuery = useHostQuery(prDetailsQuery, host, target, detailsInput ?? NO_PR, {
-    enabled: detailsDemanded && detailsInput !== null
-  })
-
-  const { gitlabDetailsInput, gitlabChecksQuery, gitlabDetailsQuery, gitlabData, gitlabChecks } =
-    useGitLabMrSidebarRead({
-      queryClient,
-      host,
-      target,
-      pr,
-      reviewProvider,
-      gitlabProject,
-      demanded,
-      detailsDemanded,
-      scope: reviewScope,
-      resource
-    })
-  const { giteaDetailsInput, giteaChecksQuery, giteaDetailsQuery, giteaData, giteaChecks } =
-    useGiteaPrSidebarRead({
-      queryClient,
-      host,
-      target,
-      pr,
-      reviewProvider,
-      demanded,
-      detailsDemanded,
-      scope: reviewScope,
-      resource
-    })
-  const checks = isGitLabReview ? gitlabChecks : isGiteaReview ? giteaChecks : githubChecks
-
-  usePrDetailsUpdatedAtSync({
+  const reads = usePrSidebarProviderReads({
     queryClient,
     hostId,
+    host,
     target,
-    isGitLabRepo: isGitLabReview,
-    isGiteaRepo: isGiteaReview,
-    detailsInput,
-    gitlabDetailsInput,
-    giteaDetailsInput,
-    prUpdatedAt: pr?.updatedAt,
-    detailsUpdatedAt: isGitLabReview
-      ? gitlabDetailsQuery.data?.details.item.updatedAt
-      : isGiteaReview
-        ? giteaDetailsQuery.data?.gitea.updatedAt
-        : detailsQuery.data?.item.updatedAt,
-    detailsReadAt: isGitLabReview
-      ? gitlabDetailsQuery.dataUpdatedAt
-      : isGiteaReview
-        ? giteaDetailsQuery.dataUpdatedAt
-        : detailsQuery.dataUpdatedAt,
+    pr,
+    reviewProvider,
+    gitlabProject,
+    headSha,
+    reviewScope,
+    resource,
+    demanded,
+    detailsDemanded,
     reviewReadAt: reviewQuery.dataUpdatedAt
   })
-
   const reviewFailed = isSidebarQueryReadFailed(reviewQuery)
   const reviewError = reviewQuery.error
-  const activeGitLabChecksQuery = detailsDemanded ? gitlabDetailsQuery : gitlabChecksQuery
-  const activeChecksQuery = isGiteaReview ? giteaChecksQuery : activeGitLabChecksQuery
-  const checksFailed =
-    (isGitLabReview || isGiteaReview
-      ? isSidebarQueryReadFailed(activeChecksQuery)
-      : isSidebarQueryReadFailed(checksQuery)) && !checks
-  const checksError = isGitLabReview || isGiteaReview ? activeChecksQuery.error : checksQuery.error
-  const details = isGitLabReview
-    ? gitlabDetailsQuery.data?.details
-    : isGiteaReview
-      ? giteaDetailsQuery.data?.details
-      : detailsQuery.data
-  const detailsFailed = isGitLabReview
-    ? isSidebarQueryReadFailed(gitlabDetailsQuery)
-    : isGiteaReview
-      ? isSidebarQueryReadFailed(giteaDetailsQuery)
-      : isSidebarQueryReadFailed(detailsQuery)
   const shown = demanded && isSupportedRepo && branch !== null
   const state = useMemo(
     () =>
@@ -211,17 +118,17 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
         review,
         reviewFailed,
         reviewError,
-        checks,
-        checksFailed,
-        checksError,
-        details,
-        detailsFailed,
+        checks: reads.checks,
+        checksFailed: reads.checksFailed,
+        checksError: reads.checksError,
+        details: reads.details,
+        detailsFailed: reads.detailsFailed,
         detailsDemanded,
         isGitLabRepo: isGitLabReview,
-        gitlabData,
+        gitlabData: reads.gitlabData,
         gitlabProject,
         isGiteaRepo: isGiteaReview,
-        giteaData,
+        giteaData: reads.giteaData,
         reviewProvider,
         t
       }),
@@ -230,45 +137,44 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
       review,
       reviewFailed,
       reviewError,
-      checks,
-      checksFailed,
-      checksError,
-      details,
-      detailsFailed,
+      reads.checks,
+      reads.checksFailed,
+      reads.checksError,
+      reads.details,
+      reads.detailsFailed,
+      reads.gitlabData,
+      reads.giteaData,
       detailsDemanded,
       isGitLabReview,
-      gitlabData,
       gitlabProject,
       isGiteaReview,
-      giteaData,
       reviewProvider,
       t
     ]
   )
 
-  const gitlabDetailsFetching = isGitLabReview && gitlabDetailsQuery.isFetching
   const scopeQueries = useMemo(
     (): PrQueryScope => ({
       provider: reviewProvider,
       host,
       target,
       branchInput,
-      checksInput,
-      detailsInput,
-      gitlabDetailsInput,
-      gitlabDetailsFetching,
-      giteaDetailsInput
+      checksInput: reads.checksInput,
+      detailsInput: reads.detailsInput,
+      gitlabDetailsInput: reads.gitlabDetailsInput,
+      giteaDetailsInput: reads.giteaDetailsInput,
+      gitlabDetailsFetching: reads.gitlabDetailsFetching
     }),
     [
       reviewProvider,
       host,
       target,
       branchInput,
-      checksInput,
-      detailsInput,
-      gitlabDetailsInput,
-      gitlabDetailsFetching,
-      giteaDetailsInput
+      reads.checksInput,
+      reads.detailsInput,
+      reads.gitlabDetailsInput,
+      reads.giteaDetailsInput,
+      reads.gitlabDetailsFetching
     ]
   )
 
@@ -314,14 +220,14 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
         return
       }
       // Refresh reads every part; otherwise the summary, plus details a Retry asks for after they failed.
-      const details = includeDetails && (options?.refresh || detailsFailed)
+      const details = includeDetails && (options?.refresh || reads.detailsFailed)
       await rereadPRSlices([
         'summary',
         ...(options?.refresh ? ['checks' as const] : []),
         ...(details ? ['details' as const] : [])
       ])
     },
-    [demanded, detailsFailed, raiseDemand, rereadPRSlices]
+    [demanded, reads.detailsFailed, raiseDemand, rereadPRSlices]
   )
 
   // Asking for details only enables their read; a failed one is read again by Retry or Refresh, never in a loop.
@@ -344,12 +250,12 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
         queryClient,
         hostId,
         target,
-        detailsInput,
+        detailsInput: reads.detailsInput,
         pullRequestId,
         path,
         viewed
       }),
-    [detailsInput, hostId, queryClient, target]
+    [reads.detailsInput, hostId, queryClient, target]
   )
 
   return {
