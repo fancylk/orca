@@ -1,0 +1,380 @@
+import type { CheckStatus } from '../../shared/github/pull-requests/pull-request-types'
+import type { GiteaPrCheck, GiteaPrChecks } from '../../shared/source-control/gitea/gitea-pr-types'
+import { isGiteaRequestStatus, requestJsonAtBase, requestJsonPageAtBase } from './api-request'
+import { trimmedGiteaText, type RawGiteaPullRequest } from './pull-request-summary'
+import {
+  readGiteaPages,
+  resolveGiteaPrRepo,
+  type GiteaLocalGitOptions,
+  type ResolvedGiteaPrRepo
+} from './pull-request-read'
+
+const STATUS_PAGE_SIZE = 50
+const STATUS_MAX_PAGES = 10
+const RUN_PAGE_SIZE = 50
+const RUN_MAX_PAGES = 4
+// Older servers list every task of the repo; a few pages without the head mean it has none recent.
+const LEGACY_TASK_MAX_PAGES = 6
+const LEGACY_TASK_QUIET_PAGES = 2
+const REQUEST_TIMEOUT_MS = 10_000
+
+type RawGiteaCommitStatusRow = {
+  id?: number | null
+  context?: string | null
+  status?: string | null
+  state?: string | null
+  description?: string | null
+  target_url?: string | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+type RawGiteaWorkflowRun = {
+  id?: number | null
+  path?: string | null
+  name?: string | null
+  display_title?: string | null
+  run_number?: number | null
+  status?: string | null
+  conclusion?: string | null
+  html_url?: string | null
+  started_at?: string | null
+  completed_at?: string | null
+}
+
+type RawGiteaActionTask = {
+  id?: number | null
+  name?: string | null
+  display_title?: string | null
+  run_number?: number | null
+  status?: string | null
+  head_sha?: string | null
+  run_started_at?: string | null
+  updated_at?: string | null
+}
+
+export type GiteaPullRequestChecksArgs = {
+  repoPath: string
+  connectionId?: string | null
+  localGitOptions?: GiteaLocalGitOptions
+  number: number
+  headSha?: string | null
+}
+
+type Conclusion = GiteaPrCheck['conclusion']
+type Phase = GiteaPrCheck['status']
+
+const COMPLETED_CONCLUSIONS: readonly Conclusion[] = [
+  'success',
+  'failure',
+  'cancelled',
+  'timed_out',
+  'neutral',
+  'skipped'
+]
+
+function completed(conclusion: string | null | undefined): [Phase, Conclusion] {
+  const value = conclusion?.toLowerCase()
+  return [
+    'completed',
+    value && (COMPLETED_CONCLUSIONS as readonly string[]).includes(value)
+      ? (value as Conclusion)
+      : 'neutral'
+  ]
+}
+
+/** A commit status row; `running` is still a pass in progress, so it stays pending. */
+function statusCheck(row: RawGiteaCommitStatusRow): GiteaPrCheck {
+  const value = (row.status ?? row.state ?? '').toLowerCase()
+  let phase: Phase
+  let conclusion: Conclusion
+  switch (value) {
+    case 'success':
+      ;[phase, conclusion] = ['completed', 'success']
+      break
+    case 'failure':
+    case 'error':
+    case 'warning':
+      ;[phase, conclusion] = ['completed', 'failure']
+      break
+    case 'pending':
+      ;[phase, conclusion] = ['queued', 'pending']
+      break
+    case 'running':
+      ;[phase, conclusion] = ['in_progress', 'pending']
+      break
+    case 'skipped':
+      ;[phase, conclusion] = ['completed', 'skipped']
+      break
+    default:
+      ;[phase, conclusion] = ['completed', 'neutral']
+  }
+  const done = phase === 'completed' && conclusion !== 'pending'
+  return {
+    id: `status:${row.id ?? row.context ?? ''}`,
+    kind: 'status',
+    name: row.context ?? 'status',
+    status: phase,
+    conclusion,
+    description: trimmedGiteaText(row.description),
+    url: trimmedGiteaText(row.target_url),
+    startedAt: row.created_at ?? null,
+    completedAt: done ? (row.updated_at ?? null) : null
+  }
+}
+
+function workflowLabel(run: RawGiteaWorkflowRun): string {
+  const file = run.path
+    ?.split('/')
+    .pop()
+    ?.replace(/\.ya?ml$/i, '')
+  const number = typeof run.run_number === 'number' ? ` #${run.run_number}` : ''
+  return `${file || run.name || run.display_title || 'workflow'}${number}`
+}
+
+function actionCheck(run: RawGiteaWorkflowRun): GiteaPrCheck {
+  const status = run.status?.toLowerCase()
+  let phase: Phase
+  let conclusion: Conclusion
+  if (run.conclusion) {
+    ;[phase, conclusion] = completed(run.conclusion)
+  } else if (status === 'in_progress' || status === 'running') {
+    ;[phase, conclusion] = ['in_progress', null]
+  } else if (status === 'success' || status === 'failure' || status === 'skipped') {
+    ;[phase, conclusion] = completed(status)
+  } else if (status === 'completed') {
+    ;[phase, conclusion] = ['completed', 'neutral']
+  } else {
+    ;[phase, conclusion] = ['queued', null]
+  }
+  return {
+    id: `action:${run.id ?? ''}`,
+    kind: 'action',
+    name: workflowLabel(run),
+    status: phase,
+    conclusion,
+    description: trimmedGiteaText(run.display_title),
+    url: trimmedGiteaText(run.html_url),
+    startedAt: run.started_at ?? null,
+    completedAt: phase === 'completed' ? (run.completed_at ?? null) : null
+  }
+}
+
+function legacyTaskCheck(task: RawGiteaActionTask, resolved: ResolvedGiteaPrRepo): GiteaPrCheck {
+  const status = task.status?.toLowerCase()
+  const phase: Phase =
+    status === 'running'
+      ? 'in_progress'
+      : status === 'waiting' || status === 'blocked' || !status
+        ? 'queued'
+        : 'completed'
+  const conclusion: Conclusion =
+    phase !== 'completed'
+      ? null
+      : status === 'success'
+        ? 'success'
+        : status === 'failure'
+          ? 'failure'
+          : status === 'cancelled'
+            ? 'cancelled'
+            : status === 'skipped'
+              ? 'skipped'
+              : 'neutral'
+  const number = typeof task.run_number === 'number' ? ` #${task.run_number}` : ''
+  return {
+    id: `action:${task.id ?? ''}`,
+    kind: 'action',
+    name: `${task.name || 'workflow'}${number}`,
+    status: phase,
+    conclusion,
+    description: trimmedGiteaText(task.display_title),
+    url:
+      typeof task.run_number === 'number'
+        ? `${resolved.repo.webBaseUrl.replace(/\/+$/, '')}/${resolved.repo.owner}/${resolved.repo.repo}/actions/runs/${task.run_number}`
+        : null,
+    startedAt: task.run_started_at ?? null,
+    completedAt: phase === 'completed' ? (task.updated_at ?? null) : null
+  }
+}
+
+/** `sort=highestindex` lists the newest first, so the first row of a context is its latest state. */
+function latestStatusPerContext(
+  rows: readonly RawGiteaCommitStatusRow[]
+): RawGiteaCommitStatusRow[] {
+  const seen = new Set<string>()
+  const latest: RawGiteaCommitStatusRow[] = []
+  for (const row of rows) {
+    const context = row.context ?? ''
+    if (seen.has(context)) {
+      continue
+    }
+    seen.add(context)
+    latest.push(row)
+  }
+  return latest
+}
+
+async function readActionRuns(
+  resolved: ResolvedGiteaPrRepo,
+  headSha: string
+): Promise<{ items: GiteaPrCheck[]; incomplete: boolean; unavailable: boolean }> {
+  const runsPath = `/repos/${resolved.repoPath}/actions/runs`
+  const readRuns = (page: number) =>
+    requestJsonPageAtBase<RawGiteaWorkflowRun>(
+      resolved.apiBase,
+      runsPath,
+      {
+        searchParams: { head_sha: headSha, page, limit: RUN_PAGE_SIZE },
+        timeoutMs: REQUEST_TIMEOUT_MS
+      },
+      true
+    )
+  // Why the first page apart: a 404 here means the listing does not exist, which later pages can never mean.
+  let first: Awaited<ReturnType<typeof readRuns>>
+  try {
+    first = await readRuns(1)
+  } catch (error) {
+    // A server too old for the runs listing, or with Actions off, answers 404; its task list may still work.
+    if (isGiteaRequestStatus(error, 404)) {
+      return readLegacyTasks(resolved, headSha)
+    }
+    const forbidden = isGiteaRequestStatus(error, 403)
+    return { items: [], incomplete: !forbidden, unavailable: forbidden }
+  }
+  if (!first) {
+    return { items: [], incomplete: true, unavailable: false }
+  }
+  const runs = await readGiteaPages(
+    (page) => (page === 1 ? Promise.resolve(first) : readRuns(page)),
+    RUN_PAGE_SIZE,
+    RUN_MAX_PAGES
+  )
+  return {
+    items: runs.items.map(actionCheck),
+    incomplete: runs.incomplete,
+    unavailable: false
+  }
+}
+
+async function readLegacyTasks(
+  resolved: ResolvedGiteaPrRepo,
+  headSha: string
+): Promise<{ items: GiteaPrCheck[]; incomplete: boolean; unavailable: boolean }> {
+  const tasksPath = `/repos/${resolved.repoPath}/actions/tasks`
+  const items: GiteaPrCheck[] = []
+  try {
+    let quietPages = 0
+    for (let page = 1; page <= LEGACY_TASK_MAX_PAGES; page++) {
+      const result = await requestJsonPageAtBase<RawGiteaActionTask>(
+        resolved.apiBase,
+        tasksPath,
+        { searchParams: { page, limit: RUN_PAGE_SIZE }, timeoutMs: REQUEST_TIMEOUT_MS },
+        true
+      )
+      if (!result) {
+        return { items, incomplete: true, unavailable: false }
+      }
+      const matching = result.list.filter((task) => task.head_sha === headSha)
+      items.push(...matching.map((task) => legacyTaskCheck(task, resolved)))
+      quietPages = matching.length === 0 ? quietPages + 1 : 0
+      const more = result.hasMore ?? result.list.length >= RUN_PAGE_SIZE
+      if (!more || quietPages >= LEGACY_TASK_QUIET_PAGES) {
+        return { items, incomplete: false, unavailable: false }
+      }
+    }
+    return { items, incomplete: true, unavailable: false }
+  } catch (error) {
+    if (isGiteaRequestStatus(error, 404) || isGiteaRequestStatus(error, 403)) {
+      return { items, incomplete: false, unavailable: true }
+    }
+    return { items, incomplete: true, unavailable: false }
+  }
+}
+
+function rollUp(checks: readonly GiteaPrCheck[]): {
+  summary: GiteaPrChecks['summary']
+  status: CheckStatus
+} {
+  const summary = { total: checks.length, passed: 0, failed: 0, pending: 0, neutral: 0 }
+  for (const check of checks) {
+    if (check.status !== 'completed' || check.conclusion === 'pending') {
+      summary.pending += 1
+    } else if (check.conclusion === 'success') {
+      summary.passed += 1
+    } else if (check.conclusion === 'failure' || check.conclusion === 'timed_out') {
+      summary.failed += 1
+    } else {
+      summary.neutral += 1
+    }
+  }
+  return {
+    summary,
+    status:
+      summary.failed > 0
+        ? 'failure'
+        : summary.pending > 0
+          ? 'pending'
+          : summary.passed > 0
+            ? 'success'
+            : 'neutral'
+  }
+}
+
+export async function getGiteaPullRequestChecks(
+  args: GiteaPullRequestChecksArgs
+): Promise<GiteaPrChecks | null> {
+  const resolved = await resolveGiteaPrRepo(args.repoPath, args.connectionId, args.localGitOptions)
+  if (!resolved) {
+    return null
+  }
+  let headSha = trimmedGiteaText(args.headSha)
+  if (!headSha) {
+    const raw = await requestJsonAtBase<RawGiteaPullRequest>(
+      resolved.apiBase,
+      `/repos/${resolved.repoPath}/pulls/${encodeURIComponent(String(args.number))}`,
+      { timeoutMs: REQUEST_TIMEOUT_MS },
+      true
+    )
+    if (!raw) {
+      return null
+    }
+    headSha = trimmedGiteaText(raw.head?.sha)
+  }
+  const empty = rollUp([])
+  if (!headSha) {
+    return {
+      headSha: null,
+      checks: [],
+      summary: empty.summary,
+      status: empty.status,
+      incomplete: false,
+      actionsUnavailable: false
+    }
+  }
+  const commitSha = encodeURIComponent(headSha)
+  const statuses = await readGiteaPages(
+    (page) =>
+      requestJsonPageAtBase<RawGiteaCommitStatusRow>(
+        resolved.apiBase,
+        `/repos/${resolved.repoPath}/commits/${commitSha}/statuses`,
+        {
+          searchParams: { page, limit: STATUS_PAGE_SIZE, sort: 'highestindex' },
+          timeoutMs: REQUEST_TIMEOUT_MS
+        },
+        true
+      ),
+    STATUS_PAGE_SIZE,
+    STATUS_MAX_PAGES
+  )
+  const actions = await readActionRuns(resolved, headSha)
+  const checks = [...latestStatusPerContext(statuses.items).map(statusCheck), ...actions.items]
+  const { summary, status } = rollUp(checks)
+  return {
+    headSha,
+    checks,
+    summary,
+    status,
+    incomplete: statuses.incomplete || actions.incomplete,
+    actionsUnavailable: actions.unavailable
+  }
+}
