@@ -31,7 +31,7 @@ import {
   type PrTabScope
 } from './pr-tab-requests'
 
-export type PrTabScreen = 'checks' | 'comments'
+export type PrTabScreen = 'checks' | 'comments' | 'files' | 'diff'
 
 type Input = {
   hostId: string
@@ -195,6 +195,8 @@ export function useMobilePrTab(input: Input) {
   // A running Create holds its sheet up (the drawer refuses dismissal), so the run's result has somewhere to land.
   const [creatingPr, setCreatingPr] = useState(false)
   const [unlinking, setUnlinking] = useState(false)
+  // The file the diff reader shows; the hub keeps one page, so Files hands it over through the tab.
+  const [giteaDiffFile, setGiteaDiffFile] = useState<string | null>(null)
   // An unlink failure belongs to the PR it was for, and the next menu action replaces it.
   const [unlinkFailure, setUnlinkFailure] = useState<{
     owner: PrTabScope
@@ -291,6 +293,15 @@ export function useMobilePrTab(input: Input) {
     }, [clearTextError, setSheet]),
     openChecksScreen: useCallback(() => onOpenScreen('checks'), [onOpenScreen]),
     openCommentsScreen: useCallback(() => onOpenScreen('comments'), [onOpenScreen]),
+    openFilesScreen: useCallback(() => onOpenScreen('files'), [onOpenScreen]),
+    openDiffScreen: useCallback(
+      (filePath: string) => {
+        setGiteaDiffFile(filePath)
+        onOpenScreen('diff')
+      },
+      [onOpenScreen]
+    ),
+    giteaDiffFile,
     confirm: requests.confirm,
     setConfirm: openConfirm,
     // A confirmation whose PR departed closes without acting; a current one acts on the PR it opened for.

@@ -3769,8 +3769,8 @@
     },
     "prViewPanel": {
       "branchUnavailable": "Geçerli branch kullanılamıyor.",
-      "hostUnsupportedPanel": "Uygulama içi inceleme ayrıntıları şu anda GitHub ve GitLab remote'ları için destekleniyor. Değişiklikler bölümünden bir inceleme oluşturup tarayıcınızda açın.",
-      "supportedRemoteRequired": "Bu sekmenin inceleme ayrıntılarını göstermesi için bir GitHub veya GitLab remote'u gerekir. Desteklenen diğer ana makineler için Değişiklikler bölümünden bir inceleme oluşturup tarayıcınızda açın."
+      "hostUnsupportedPanel": "Uygulama içi inceleme ayrıntıları şu anda GitHub, GitLab ve Gitea remote'ları için destekleniyor. Değişiklikler bölümünden bir inceleme oluşturup tarayıcınızda açın.",
+      "supportedRemoteRequired": "Bu sekmenin inceleme ayrıntılarını göstermesi için bir GitHub, GitLab veya Gitea remote'u gerekir. Desteklenen diğer ana makineler için Değişiklikler bölümünden bir inceleme oluşturup tarayıcınızda açın."
     },
     "reviewerPickerDrawer": {
       "loadFailed": "Kişiler yüklenemedi",

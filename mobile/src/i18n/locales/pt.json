@@ -4058,8 +4058,8 @@
     },
     "prViewPanel": {
       "branchUnavailable": "Branch atual indisponível.",
-      "hostUnsupportedPanel": "Os detalhes de revisão no aplicativo atualmente têm suporte para remotos do GitHub e GitLab. Crie uma revisão em Alterações e abra-a no navegador.",
-      "supportedRemoteRequired": "Esta aba precisa de um remoto do GitHub ou GitLab para mostrar detalhes de revisão. Para outros hosts compatíveis, crie uma revisão em Alterações e abra-a no navegador."
+      "hostUnsupportedPanel": "Os detalhes de revisão no aplicativo atualmente têm suporte para remotos do GitHub, GitLab e Gitea. Crie uma revisão em Alterações e abra-a no navegador.",
+      "supportedRemoteRequired": "Esta aba precisa de um remoto do GitHub, GitLab ou Gitea para mostrar detalhes de revisão. Para outros hosts compatíveis, crie uma revisão em Alterações e abra-a no navegador."
     },
     "reviewerPickerDrawer": {
       "loadFailed": "Falha ao carregar pessoas",

@@ -104,7 +104,13 @@ export function assemblePrSidebarState(args: {
             gitlabReviewers: args.gitlabData?.reviewers ?? null
           }
         : {}),
-      ...(args.isGiteaRepo ? { gitea, giteaFiles: args.giteaData?.files ?? null } : {})
+      ...(args.isGiteaRepo
+        ? {
+            gitea,
+            giteaFiles: args.giteaData?.files ?? null,
+            giteaFilesIncomplete: args.giteaData?.filesIncomplete ?? false
+          }
+        : {})
     },
     ...marked
   }

@@ -135,7 +135,7 @@ export function useMobileSourceControlPrTab({
   const prTab = useMobilePrTab({
     // Comments keep their threads fresh; the tab and Checks need only the PR and its checks.
     live:
-      hubPage === 'comments'
+      hubPage === 'comments' || hubPage === 'files' || hubPage === 'diff'
         ? 'details'
         : hubPage === 'checks' || activeTab === 'pr'
           ? 'checks'

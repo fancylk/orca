@@ -5,7 +5,6 @@ import type {
   GiteaPrDetails,
   GiteaPrDiff,
   GiteaPrFile,
-  GiteaPrFiles,
   GiteaPrListPage,
   GiteaPrListState
 } from '../../../../../src/shared/source-control/gitea/gitea-pr-types'
@@ -39,6 +38,8 @@ export type GiteaPrSidebarDetails = {
   checks: PRCheckDetail[]
   gitea: GiteaPrDetails
   files: GiteaPrFile[]
+  /** A later files page failed, so the list may miss files. */
+  filesIncomplete: boolean
 }
 
 function failed(message: string): never {
@@ -50,7 +51,7 @@ async function requireDetails(
   worktreeId: string,
   input: GiteaPrDetailsInput,
   live: boolean
-): Promise<{ details: GiteaPrDetails; files: GiteaPrFile[] }> {
+): Promise<{ details: GiteaPrDetails; files: GiteaPrFile[]; incomplete: boolean }> {
   const [details, files] = await Promise.all([
     fetchGiteaPrDetails(client, worktreeId, { number: input.number, wakeWslDistro: live }),
     fetchGiteaPrFiles(client, worktreeId, {
@@ -70,7 +71,8 @@ async function requireDetails(
   // The body and merge controls still render when the file list fails; the Files tab then says so.
   return {
     details: details.result,
-    files: files.ok && files.result ? files.result.files : []
+    files: files.ok && files.result ? files.result.files : [],
+    incomplete: !files.ok || !files.result || files.result.incomplete
   }
 }
 
@@ -85,9 +87,20 @@ export const giteaPrDetailsQuery = defineHostQuery({
     _previous,
     read
   ): Promise<GiteaPrSidebarDetails> => {
-    const { details, files } = await requireDetails(client, target.worktree ?? '', input, read.live)
+    const { details, files, incomplete } = await requireDetails(
+      client,
+      target.worktree ?? '',
+      input,
+      read.live
+    )
     const adapted = giteaDetailsToSidebarDetails({ details, checks: [], files })
-    return { details: adapted.details, checks: adapted.checks, gitea: details, files }
+    return {
+      details: adapted.details,
+      checks: adapted.checks,
+      gitea: details,
+      files,
+      filesIncomplete: incomplete
+    }
   }
 })
 
@@ -104,28 +117,6 @@ export const giteaPrChecksQuery = defineHostQuery({
     read
   ): Promise<GiteaPrChecks | null> => {
     const outcome = await fetchGiteaPrChecks(client, target.worktree ?? '', {
-      number: input.number,
-      headSha: input.headSha,
-      wakeWslDistro: read.live
-    })
-    if (!outcome.ok) {
-      failed(outcome.error)
-    }
-    return outcome.result
-  }
-})
-
-export const giteaPrFilesQuery = defineHostQuery({
-  family: 'gitea.prFiles',
-  staleTime: 30_000,
-  fetch: async (
-    client,
-    target,
-    input: GiteaPrDetailsInput,
-    _previous,
-    read
-  ): Promise<GiteaPrFiles | null> => {
-    const outcome = await fetchGiteaPrFiles(client, target.worktree ?? '', {
       number: input.number,
       headSha: input.headSha,
       wakeWslDistro: read.live

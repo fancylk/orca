@@ -134,7 +134,7 @@ export function MobileSourceControlPanel({
   }, [statusBranch, statusHead])
   const prBranch = status ? statusBranch : lastPrBranchRef.current
   const prHeadSha = statusHead ?? lastPrHeadRef.current
-  // The hub always shows the PR's summary; its body and comments load once the PR tab or Comments is up.
+  // The hub always shows the PR's summary; its body and comments load once the PR tab or one of its screens is up.
   const prController = useMobilePrSidebarController({
     hostId,
     client,
@@ -142,7 +142,13 @@ export function MobileSourceControlPanel({
     worktreeId,
     branch: prBranch,
     headSha: prHeadSha,
-    demand: activeTab === 'pr' || hubScreens.page === 'comments' ? 'details' : 'summary'
+    demand:
+      activeTab === 'pr' ||
+      hubScreens.page === 'comments' ||
+      hubScreens.page === 'files' ||
+      hubScreens.page === 'diff'
+        ? 'details'
+        : 'summary'
   })
   const prSidebarState = prController.prSidebarState
   const review = useMemo(

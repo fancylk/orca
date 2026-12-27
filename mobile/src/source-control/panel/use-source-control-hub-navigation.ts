@@ -4,7 +4,7 @@ import { useBackClaim } from '../../navigation/use-back-claim'
 import type { SourceControlHubRouteTab, SourceControlHubTab } from './mobile-source-control-hub-tab'
 import type { PrTabScreen } from '../review/pull-request/use-mobile-pr-tab'
 
-// Screens pushed over the hub: Commits, and the PR tab's Checks and Comments.
+// Screens pushed over the hub: Commits, and the PR tab's Checks, Comments, Files and Diff.
 export type SourceControlHubScreen = 'commits' | PrTabScreen
 
 function hubTabFor(tab: SourceControlHubRouteTab): SourceControlHubTab {
@@ -44,7 +44,12 @@ export function useSourceControlHubNavigation(initialTab: SourceControlHubRouteT
     screens.page === null
       ? null
       : () => {
-          screens.close()
+          // The diff reader opened over the file list, so back returns there as its own button does.
+          if (screens.page === 'diff') {
+            screens.open('files')
+          } else {
+            screens.close()
+          }
           return true
         }
   )

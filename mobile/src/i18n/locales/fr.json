@@ -4242,8 +4242,8 @@
     },
     "prViewPanel": {
       "branchUnavailable": "Branche actuelle indisponible.",
-      "hostUnsupportedPanel": "Les détails de revue dans l’application sont actuellement pris en charge pour les dépôts distants GitHub et GitLab. Créez une revue depuis Modifications et ouvrez-la dans votre navigateur.",
-      "supportedRemoteRequired": "Cet onglet nécessite un dépôt distant GitHub ou GitLab pour afficher les détails de revue. Pour les autres hôtes pris en charge, créez une revue depuis Modifications et ouvrez-la dans votre navigateur."
+      "hostUnsupportedPanel": "Les détails de revue dans l’application sont actuellement pris en charge pour les dépôts distants GitHub, GitLab et Gitea. Créez une revue depuis Modifications et ouvrez-la dans votre navigateur.",
+      "supportedRemoteRequired": "Cet onglet nécessite un dépôt distant GitHub, GitLab ou Gitea pour afficher les détails de revue. Pour les autres hôtes pris en charge, créez une revue depuis Modifications et ouvrez-la dans votre navigateur."
     },
     "reviewerPickerDrawer": {
       "loadFailed": "Échec du chargement des personnes",

@@ -1383,7 +1383,9 @@
       "workspace": "Workspace",
       "automations": "Automations",
       "mcpServers": "MCP servers",
-      "editComputer": "Edit computer"
+      "editComputer": "Edit computer",
+      "pullRequestList": "Pull requests",
+      "pullRequestDetail": "Pull request"
     }
   },
   "notifications": {
@@ -2306,8 +2308,8 @@
     },
     "prViewPanel": {
       "branchUnavailable": "Current branch unavailable.",
-      "hostUnsupportedPanel": "In-app review details are currently supported for GitHub and GitLab remotes. Create a review from Changes and open it in your browser.",
-      "supportedRemoteRequired": "This tab needs a GitHub or GitLab remote to show review details. For other supported hosts, create a review from Changes and open it in your browser."
+      "hostUnsupportedPanel": "In-app review details are currently supported for GitHub, GitLab and Gitea remotes. Create a review from Changes and open it in your browser.",
+      "supportedRemoteRequired": "This tab needs a GitHub, GitLab or Gitea remote to show review details. For other supported hosts, create a review from Changes and open it in your browser."
     },
     "prActionsSection": {
       "unlinkFailed": "Failed to unlink pull request.",
@@ -2515,7 +2517,8 @@
       "close": "Close pull request",
       "openOnGitLab": "Open on GitLab",
       "closeMr": "Close merge request",
-      "reopenMr": "Reopen merge request"
+      "reopenMr": "Reopen merge request",
+      "openOnGitea": "Open on Gitea"
     },
     "mergeSheet": {
       "squashDetail": "One commit on {{base}}",
@@ -2683,6 +2686,86 @@
       "referenceLabel": "MR number or GitLab URL",
       "linkNumber": "Link !{{number}}",
       "linkButton": "Link merge request"
+    },
+    "gitea": {
+      "allPullRequests": "All pull requests",
+      "allPullRequestsDetail": "Browse and search this repository",
+      "mergeConflicting": "This pull request conflicts with its base branch.",
+      "openInBrowser": "Open in browser",
+      "closedWithoutMerge": "Closed without merging.",
+      "mergeChecking": "Gitea is still checking whether this can be merged.",
+      "mergeable": "Mergeable · {{method}} by default",
+      "loadingChecks": "Loading checks…",
+      "checksIncomplete": "Some checks could not be loaded.",
+      "actionsUnavailable": "Actions runs are not available on this server.",
+      "review": "Review",
+      "mergeability": "Merge",
+      "pullRequest": "Pull request",
+      "overviewTab": "Overview",
+      "filesTab": "Files",
+      "backToFiles": "Back to files",
+      "scrollSideways": "Scroll long lines sideways",
+      "wrapLines": "Wrap long lines",
+      "hideWhitespace": "Hide whitespace changes",
+      "previous": "Previous",
+      "previousFile": "Previous file",
+      "markUnviewed": "Mark as not viewed",
+      "markViewed": "Mark as viewed",
+      "viewed": "Viewed",
+      "markViewedShort": "Mark viewed",
+      "next": "Next",
+      "nextFile": "Next file",
+      "loadingDiff": "Loading diff…",
+      "diffNotFound": "This file has no diff on Gitea.",
+      "binaryDiff": "Binary file; its changes cannot be shown as text.",
+      "onlyWhitespace": "Only whitespace changed here; show whitespace to see it.",
+      "noTextChanges": "No text changes in this file.",
+      "searchFiles": "Search files",
+      "showViewed": "Show viewed files",
+      "hideViewed": "Hide viewed files",
+      "flatList": "Show as a flat list",
+      "groupByFolder": "Group by folder",
+      "expandAll": "Expand all folders",
+      "collapseAll": "Collapse all folders",
+      "filesIncomplete": "Some files could not be loaded. Refresh to try again.",
+      "noFiles": "No files changed",
+      "noMatchingFiles": "No files match",
+      "binaryFile": "binary",
+      "renamedFrom": "from {{path}}",
+      "markFileUnviewed": "Mark {{path}} as not viewed",
+      "markFileViewed": "Mark {{path}} as viewed",
+      "filesTitle": "Files",
+      "filterOpen": "Open",
+      "filterMerged": "Merged",
+      "filterClosed": "Closed",
+      "searchPullRequests": "Search pull requests",
+      "listTitle": "Pull requests",
+      "notAGiteaRepo": "This workspace is not connected to a Gitea repository",
+      "loadingList": "Loading pull requests…",
+      "noMatches": "No pull requests match",
+      "emptyList": "No pull requests here yet",
+      "loadMore": "Load more",
+      "loading": "Loading…",
+      "mergeMethodRebaseMerge": "Rebase and merge with a merge commit",
+      "mergeMethodRebaseMergeDetail": "Replays each commit, then merges",
+      "mergeMethodFastForward": "Fast-forward only",
+      "mergeMethodFastForwardDetail": "Moves {{base}} to the head",
+      "filesChanged_one": "{{count}} file",
+      "filesChanged_other": "{{count}} files",
+      "diffFolded_one": "Large diff ({{count}} line). Tap to expand.",
+      "diffFolded_other": "Large diff ({{count}} lines). Tap to expand.",
+      "diffTruncated_one": "This diff is long; only its first {{count}} line is shown.",
+      "diffTruncated_other": "This diff is long; only its first {{count}} lines are shown.",
+      "folderLabel_one": "{{dir}}, {{count}} file",
+      "folderLabel_other": "{{dir}}, {{count}} files"
+    },
+    "giteaActions": {
+      "autoMergeUnsupported": "Auto-merge is not available for Gitea pull requests.",
+      "stateUnsupported": "Closing or reopening a Gitea pull request is not available on the phone yet.",
+      "markReadyUnsupported": "Marking a Gitea pull request ready is not available on the phone yet.",
+      "markDraftUnsupported": "Marking a Gitea pull request as draft is not available on the phone yet.",
+      "reviewersUnsupported": "Requesting Gitea reviewers is not available on the phone yet.",
+      "rerunUnsupported": "Rerunning Gitea checks is not available on the phone yet."
     }
   },
   "workspace": {
@@ -6089,6 +6172,10 @@
     "createReviewFailure": {
       "baseAndTitleRequired": "base branch and title are required.",
       "withDetail": "Create {{shortLabel}} failed: {{detail}}"
+    },
+    "gitea": {
+      "prNotFound": "This pull request could not be found on Gitea.",
+      "mergeFailed": "The pull request could not be merged."
     }
   },
   "newWorkspace": {

@@ -4242,8 +4242,8 @@
     },
     "prViewPanel": {
       "branchUnavailable": "La rama actual no está disponible.",
-      "hostUnsupportedPanel": "Los detalles de revisión dentro de la app son compatibles actualmente con remotos de GitHub y GitLab. Crea una revisión desde Cambios y ábrela en tu navegador.",
-      "supportedRemoteRequired": "Esta pestaña necesita un remoto de GitHub o GitLab para mostrar los detalles de revisión. Para otros hosts compatibles, crea una revisión desde Cambios y ábrela en tu navegador."
+      "hostUnsupportedPanel": "Los detalles de revisión dentro de la app son compatibles actualmente con remotos de GitHub, GitLab y Gitea. Crea una revisión desde Cambios y ábrela en tu navegador.",
+      "supportedRemoteRequired": "Esta pestaña necesita un remoto de GitHub, GitLab o Gitea para mostrar los detalles de revisión. Para otros hosts compatibles, crea una revisión desde Cambios y ábrela en tu navegador."
     },
     "reviewerPickerDrawer": {
       "loadFailed": "No se pudieron cargar las personas",

@@ -4130,8 +4130,8 @@
     },
     "prViewPanel": {
       "branchUnavailable": "Aktueller Branch nicht verfügbar.",
-      "hostUnsupportedPanel": "Review-Details in der App werden derzeit für GitHub- und GitLab-Remotes unterstützt. Erstelle ein Review unter „Änderungen“ und öffne es im Browser.",
-      "supportedRemoteRequired": "Dieser Tab benötigt ein GitHub- oder GitLab-Remote, um Review-Details anzuzeigen. Erstelle für andere unterstützte Hosts ein Review unter „Änderungen“ und öffne es im Browser."
+      "hostUnsupportedPanel": "Review-Details in der App werden derzeit für GitHub-, GitLab- und Gitea-Remotes unterstützt. Erstelle ein Review unter „Änderungen“ und öffne es im Browser.",
+      "supportedRemoteRequired": "Dieser Tab benötigt ein GitHub-, GitLab- oder Gitea-Remote, um Review-Details anzuzeigen. Erstelle für andere unterstützte Hosts ein Review unter „Änderungen“ und öffne es im Browser."
     },
     "reviewerPickerDrawer": {
       "loadFailed": "Personen konnten nicht geladen werden.",

@@ -1,5 +1,12 @@
+import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
-import { GitMerge, GitPullRequest, Sparkles, type LucideIcon } from 'lucide-react-native'
+import {
+  ExternalLink,
+  GitMerge,
+  GitPullRequest,
+  Sparkles,
+  type LucideIcon
+} from 'lucide-react-native'
 import { SheetPrimaryButton } from '../../../../components/sheets/SheetPrimaryButton'
 import { MobilePendingButton } from '../../../../components/controls/MobilePendingButton'
 import { spacing } from '../../../../theme/mobile-theme'
@@ -8,6 +15,7 @@ import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { resolveGitHubPRMergeMethods } from '../../../../../../src/shared/github/pull-requests/merge/pull-request-merge-methods'
 import { resolveGitHubPRMergeState } from '../../../../../../src/shared/github/pull-requests/merge/pull-request-merge-state'
 import { resolveGitLabMRMergeState } from '../../../../../../src/shared/gitlab/gitlab-mr-merge-state'
+import type { PRInfo } from '../../../../../../src/shared/github/pull-requests/pull-request-types'
 import {
   GITLAB_READY_FOR_REVIEW_RUNTIME_CAPABILITY,
   MOBILE_GITHUB_MARK_PR_READY_RUNTIME_CAPABILITY
@@ -21,6 +29,7 @@ import { presentPrMerge } from './pr-actions-state'
 import type { MobilePrTab } from '../use-mobile-pr-tab'
 import { prTabStylesSheet } from '../pr-tab-styles'
 import { useThemedStyles } from '../../../../theme/themed-styles'
+import { openExternalLink } from '../../../../platform/external-links/external-link'
 
 type Tone = 'primary' | 'merge' | 'secondary'
 
@@ -32,6 +41,8 @@ export function PrTabBottomAction({ tab, bottomInset }: { tab: MobilePrTab; bott
   const { state, actions } = tab
   const isGitLab =
     state.kind === 'ready' ? state.data.provider === 'gitlab' : tab.provider === 'gitlab'
+  const isGitea =
+    state.kind === 'ready' ? state.data.provider === 'gitea' : tab.provider === 'gitea'
   const canMarkGitHubReady = useRouteCapability(MOBILE_GITHUB_MARK_PR_READY_RUNTIME_CAPABILITY)
   const canMarkGitLabReady = useRouteCapability(GITLAB_READY_FOR_REVIEW_RUNTIME_CAPABILITY)
   const canMarkReady = isGitLab ? canMarkGitLabReady : canMarkGitHubReady
@@ -114,6 +125,9 @@ export function PrTabBottomAction({ tab, bottomInset }: { tab: MobilePrTab; bott
     ) : null
   }
 
+  if (isGitea) {
+    return <GiteaPrBottomAction tab={tab} pr={pr} errorLine={errorLine} bottomInset={bottomInset} />
+  }
   const autoMerge = actions.resolveAutoMerge(pr.autoMergeEnabled ?? false)
   const effective = { ...pr, state: prState, autoMergeEnabled: autoMerge }
   const { defaultMethod } = resolveGitHubPRMergeMethods(pr.mergeMethodSettings ?? null)
@@ -223,6 +237,54 @@ export function PrTabBottomAction({ tab, bottomInset }: { tab: MobilePrTab; bott
     <View style={footerStyle}>
       {errorLine ?? reason}
       {action}
+    </View>
+  )
+}
+
+// Gitea merges through its own sheet with up to five methods; the browser link stands beside it.
+function GiteaPrBottomAction({
+  tab,
+  pr,
+  errorLine,
+  bottomInset
+}: {
+  tab: MobilePrTab
+  pr: PRInfo
+  errorLine: ReactNode
+  bottomInset: number
+}) {
+  const styles = useThemedStyles(prTabStylesSheet)
+  const t = useMobileTranslation()
+  const { actions } = tab
+  const conflicting = pr.mergeable === 'CONFLICTING'
+  return (
+    <View style={[styles.footer, { paddingBottom: Math.max(bottomInset, spacing.md) }]}>
+      {errorLine ??
+        (conflicting ? (
+          <Text style={styles.reason}>
+            {t(
+              'pullRequest.gitea.mergeConflicting',
+              'This pull request conflicts with its base branch.'
+            )}
+          </Text>
+        ) : null)}
+      <View style={styles.actionRow}>
+        <ActionButton
+          tone="merge"
+          icon={GitMerge}
+          label={t('pullRequest.prActionsSection.mergeButton', 'Merge')}
+          onPress={tab.openMergeSheet}
+          busy={actions.isBusy({ kind: 'merge' })}
+          disabled={conflicting}
+          grow
+        />
+        <ActionButton
+          tone="secondary"
+          icon={ExternalLink}
+          label={t('pullRequest.gitea.openInBrowser', 'Open in browser')}
+          onPress={pr.url ? () => openExternalLink(pr.url) : undefined}
+        />
+      </View>
     </View>
   )
 }

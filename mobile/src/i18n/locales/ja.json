@@ -4123,8 +4123,8 @@
     },
     "prViewPanel": {
       "branchUnavailable": "現在のブランチを取得できません。",
-      "hostUnsupportedPanel": "アプリ内でのレビュー詳細は現在 GitHub と GitLab のリモートに対応しています。「変更点」からレビューを作成し、ブラウザーで開いてください。",
-      "supportedRemoteRequired": "このタブでレビュー詳細を表示するには GitHub または GitLab のリモートが必要です。その他の対応ホストでは、「変更点」からレビューを作成してブラウザーで開いてください。"
+      "hostUnsupportedPanel": "アプリ内でのレビュー詳細は現在 GitHub・GitLab・Gitea のリモートに対応しています。「変更点」からレビューを作成し、ブラウザーで開いてください。",
+      "supportedRemoteRequired": "このタブでレビュー詳細を表示するには GitHub・GitLab・Gitea のいずれかのリモートが必要です。その他の対応ホストでは、「変更点」からレビューを作成してブラウザーで開いてください。"
     },
     "reviewerPickerDrawer": {
       "loadFailed": "ユーザーの読み込みに失敗しました",

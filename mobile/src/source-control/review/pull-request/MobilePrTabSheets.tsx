@@ -23,6 +23,7 @@ import { useDurableDraftField } from '../../../drafts/durable-draft-fields'
 import { useWorkspaceExecutionHost } from '../../../navigation/workspace-execution-host'
 import { useThemedStyles } from '../../../theme/themed-styles'
 import { formatReviewNumber } from './mobile-gitlab-mr-adapter'
+import { GiteaPrTabMergeSheet } from './gitea/GiteaPrMergeSheet'
 
 // Sheets for the PR tab's decisions; one Modal swaps between them so iOS never stacks presentations.
 export function MobilePrTabSheets({ tab }: { tab: MobilePrTab }) {
@@ -50,7 +51,12 @@ export function MobilePrTabSheets({ tab }: { tab: MobilePrTab }) {
           }
           switch (request.kind) {
             case 'merge':
-              return <PrMergeSheet tab={tab} request={request} />
+              // Gitea names two merge styles the shared sheet does not know.
+              return tab.provider === 'gitea' ? (
+                <GiteaPrTabMergeSheet tab={tab} request={request} />
+              ) : (
+                <PrMergeSheet tab={tab} request={request} />
+              )
             case 'reviewers':
               return <PrReviewersSheet tab={tab} request={request} />
             case 'editTitle':

@@ -55,6 +55,7 @@ export type PrSidebarData = {
   /** Gitea's own read: labels with colors, merge methods, review summary. */
   gitea?: GiteaPrDetails | null
   giteaFiles?: GiteaPrFile[] | null
+  giteaFilesIncomplete?: boolean
 }
 
 // Separate permanent auth/permission failures from transient errors to avoid endless revert/retry loops.

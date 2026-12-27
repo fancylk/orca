@@ -3669,7 +3669,9 @@
       "workspace": "工作区",
       "automations": "自动化",
       "mcpServers": "MCP 服务器",
-      "editComputer": "编辑主机"
+      "editComputer": "编辑主机",
+      "pullRequestList": "PR 列表",
+      "pullRequestDetail": "PR"
     }
   },
   "newWorkspace": {
@@ -3923,7 +3925,8 @@
       "close": "关闭 PR",
       "openOnGitLab": "在 GitLab 上打开",
       "closeMr": "关闭合并请求",
-      "reopenMr": "重新打开合并请求"
+      "reopenMr": "重新打开合并请求",
+      "openOnGitea": "在 Gitea 上打开"
     },
     "mergeSheet": {
       "squashDetail": "在 {{base}} 上合为一个提交",
@@ -4073,8 +4076,8 @@
     },
     "prViewPanel": {
       "branchUnavailable": "当前分支不可用",
-      "hostUnsupportedPanel": "应用内评审详情目前仅支持 GitHub 和 GitLab 远程仓库。请从“更改”创建评审并在浏览器中打开。",
-      "supportedRemoteRequired": "此标签页需要 GitHub 或 GitLab 远程仓库才能显示评审详情。对于其他受支持的主机，请从“更改”创建评审并在浏览器中打开。"
+      "hostUnsupportedPanel": "应用内评审详情目前仅支持 GitHub、GitLab 和 Gitea 远程仓库。请从“更改”创建评审并在浏览器中打开。",
+      "supportedRemoteRequired": "此标签页需要 GitHub、GitLab 或 Gitea 远程仓库才能显示评审详情。对于其他受支持的主机，请从“更改”创建评审并在浏览器中打开。"
     },
     "reviewerPickerDrawer": {
       "loadFailed": "加载人员失败",
@@ -4126,6 +4129,86 @@
       "referenceLabel": "MR 编号或 GitLab URL",
       "linkNumber": "关联 !{{number}}",
       "linkButton": "关联合并请求"
+    },
+    "gitea": {
+      "allPullRequests": "全部 PR",
+      "allPullRequestsDetail": "浏览并搜索此仓库的 PR",
+      "mergeConflicting": "此 PR 与其目标分支存在冲突。",
+      "openInBrowser": "在浏览器中打开",
+      "closedWithoutMerge": "已关闭，未合并。",
+      "mergeChecking": "Gitea 仍在检查此 PR 是否可以合并。",
+      "mergeable": "可合并 · 默认方式：{{method}}",
+      "loadingChecks": "正在加载检查…",
+      "checksIncomplete": "部分检查无法加载。",
+      "actionsUnavailable": "此服务器不提供 Actions 运行记录。",
+      "review": "评审",
+      "mergeability": "合并",
+      "pullRequest": "PR",
+      "overviewTab": "概览",
+      "filesTab": "文件",
+      "backToFiles": "返回文件列表",
+      "scrollSideways": "长行左右滚动",
+      "wrapLines": "长行自动换行",
+      "hideWhitespace": "隐藏空白字符更改",
+      "previous": "上一个",
+      "previousFile": "上一个文件",
+      "markUnviewed": "标记为未查看",
+      "markViewed": "标记为已查看",
+      "viewed": "已查看",
+      "markViewedShort": "标记已查看",
+      "next": "下一个",
+      "nextFile": "下一个文件",
+      "loadingDiff": "正在加载差异…",
+      "diffNotFound": "此文件在 Gitea 上没有差异。",
+      "binaryDiff": "二进制文件，无法以文本形式显示其更改。",
+      "onlyWhitespace": "此处仅更改了空白字符；显示空白字符更改后可见。",
+      "noTextChanges": "此文件没有文本更改。",
+      "searchFiles": "搜索文件",
+      "showViewed": "显示已查看的文件",
+      "hideViewed": "隐藏已查看的文件",
+      "flatList": "切换为平铺列表",
+      "groupByFolder": "按文件夹分组",
+      "expandAll": "展开所有文件夹",
+      "collapseAll": "折叠所有文件夹",
+      "filesIncomplete": "部分文件无法加载。请刷新重试。",
+      "noFiles": "没有文件更改",
+      "noMatchingFiles": "没有匹配的文件",
+      "binaryFile": "二进制",
+      "renamedFrom": "原路径 {{path}}",
+      "markFileUnviewed": "将 {{path}} 标记为未查看",
+      "markFileViewed": "将 {{path}} 标记为已查看",
+      "filesTitle": "文件",
+      "filterOpen": "开启",
+      "filterMerged": "已合并",
+      "filterClosed": "已关闭",
+      "searchPullRequests": "搜索 PR",
+      "listTitle": "PR 列表",
+      "notAGiteaRepo": "此工作区未连接到 Gitea 仓库",
+      "loadingList": "正在加载 PR…",
+      "noMatches": "没有匹配的 PR",
+      "emptyList": "这里还没有 PR",
+      "loadMore": "加载更多",
+      "loading": "加载中…",
+      "mergeMethodRebaseMerge": "Rebase 合并（保留合并提交）",
+      "mergeMethodRebaseMergeDetail": "依次重放每个提交，然后合并",
+      "mergeMethodFastForward": "仅快进",
+      "mergeMethodFastForwardDetail": "将 {{base}} 快进到最新提交",
+      "filesChanged_one": "{{count}} 个文件",
+      "filesChanged_other": "{{count}} 个文件",
+      "diffFolded_one": "差异较大（{{count}} 行）。点按展开。",
+      "diffFolded_other": "差异较大（{{count}} 行）。点按展开。",
+      "diffTruncated_one": "差异较长，仅显示前 {{count}} 行。",
+      "diffTruncated_other": "差异较长，仅显示前 {{count}} 行。",
+      "folderLabel_one": "{{dir}}，{{count}} 个文件",
+      "folderLabel_other": "{{dir}}，{{count}} 个文件"
+    },
+    "giteaActions": {
+      "autoMergeUnsupported": "Gitea PR 暂不支持自动合并。",
+      "stateUnsupported": "暂不支持在手机上关闭或重新开启 Gitea PR。",
+      "markReadyUnsupported": "暂不支持在手机上将 Gitea PR 标记为可评审。",
+      "markDraftUnsupported": "暂不支持在手机上将 Gitea PR 标记为草稿。",
+      "reviewersUnsupported": "暂不支持在手机上请求 Gitea 评审人。",
+      "rerunUnsupported": "暂不支持在手机上重新运行 Gitea 检查。"
     }
   },
   "session": {
@@ -5987,6 +6070,10 @@
     "createReviewFailure": {
       "baseAndTitleRequired": "必须填写基础分支和标题。",
       "withDetail": "创建 {{shortLabel}} 失败：{{detail}}"
+    },
+    "gitea": {
+      "prNotFound": "在 Gitea 上找不到此 PR。",
+      "mergeFailed": "PR 合并失败。"
     }
   },
   "tasks": {

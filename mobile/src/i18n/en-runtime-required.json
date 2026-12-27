@@ -1114,6 +1114,16 @@
       "unresolvedThreads_one": "{{count}} unresolved thread",
       "unresolvedThreads_other": "{{count}} unresolved threads"
     },
+    "gitea": {
+      "diffFolded_one": "Large diff ({{count}} line). Tap to expand.",
+      "diffFolded_other": "Large diff ({{count}} lines). Tap to expand.",
+      "diffTruncated_one": "This diff is long; only its first {{count}} line is shown.",
+      "diffTruncated_other": "This diff is long; only its first {{count}} lines are shown.",
+      "filesChanged_one": "{{count}} file",
+      "filesChanged_other": "{{count}} files",
+      "folderLabel_one": "{{dir}}, {{count}} file",
+      "folderLabel_other": "{{dir}}, {{count}} files"
+    },
     "prActionsState": {
       "mergeThrough_one": "Merge through #{{number}} · {{count}} PR",
       "mergeThrough_other": "Merge through #{{number}} · {{count}} PRs",

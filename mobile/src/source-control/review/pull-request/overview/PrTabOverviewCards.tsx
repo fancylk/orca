@@ -103,7 +103,15 @@ export function PrChangesValue({ summary }: { summary: PrChangesSummary }) {
 
 const COLLAPSED_DESCRIPTION_HEIGHT = 84
 
-export function PrDescription({ tab, data }: { tab: MobilePrTab; data: PrSidebarData }) {
+export function PrDescription({
+  tab,
+  data,
+  readOnly = false
+}: {
+  tab: MobilePrTab
+  data: PrSidebarData
+  /** Gitea edits nothing from the phone in V1. */ readOnly?: boolean
+}) {
   const styles = useThemedStyles(prTabStylesSheet)
   const colors = useMobileColors()
   const t = useMobileTranslation()
@@ -113,7 +121,7 @@ export function PrDescription({ tab, data }: { tab: MobilePrTab; data: PrSidebar
   const failed =
     details != null && (isPrSidebarDetailsPlaceholder(details) || details.bodyUnavailable === true)
   const body = details && !failed ? details.body : ''
-  const editable = canEditPRTitle(data.pr.state) && details !== null && !failed
+  const editable = !readOnly && canEditPRTitle(data.pr.state) && details !== null && !failed
   return (
     <View>
       <View style={styles.descriptionHeader}>
