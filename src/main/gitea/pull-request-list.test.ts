@@ -71,11 +71,34 @@ describe('listGiteaPullRequests', () => {
       { number: 6, merged: true }
     ])
     const page = await listGiteaPullRequests({ repoPath: '/repo', state: 'merged', perPage: 2 })
-    expect(page).toMatchObject({ hasMore: true, totalCount: null })
+    // Three server pages were read for this one; the next request starts at the fourth.
+    expect(page).toMatchObject({ page: 3, hasMore: true, totalCount: null })
     expect(page!.items.map((item) => item.number)).toEqual([5, 6])
     expect(calls[0]!.searchParams.get('state')).toBe('closed')
     expect(calls[0]!.searchParams.get('sort')).toBe('recentclose')
     expect(calls).toHaveLength(3)
+  })
+
+  it('continues after the last page a looked-ahead list read instead of repeating it', async () => {
+    const calls = serve([
+      { number: 1, merged: false },
+      { number: 2, merged: false },
+      { number: 3, merged: false },
+      { number: 4, merged: false },
+      { number: 5, merged: true },
+      { number: 6, merged: true }
+    ])
+    const first = await listGiteaPullRequests({ repoPath: '/repo', state: 'merged', perPage: 2 })
+    expect(first!.items.map((item) => item.number)).toEqual([5, 6])
+    const second = await listGiteaPullRequests({
+      repoPath: '/repo',
+      state: 'merged',
+      perPage: 2,
+      page: first!.page + 1
+    })
+    // The merged page is read once: the last page of the first call is 3, so the next asks for 4.
+    expect(calls.map((url) => url.searchParams.get('page'))).toEqual(['1', '2', '3', '4'])
+    expect(second).toMatchObject({ items: [], page: 4, hasMore: false })
   })
 
   it('filters a search over the page and reports no count it cannot vouch for', async () => {

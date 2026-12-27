@@ -2,7 +2,7 @@ import type {
   GiteaPrListPage,
   GiteaPrListState,
   GiteaPrSummary
-} from '../../shared/source-control/gitea/gitea-pr-types'
+} from '#shared/source-control/gitea/gitea-pr-types'
 import { requestJsonPageAtBase } from './api-request'
 import { mapGiteaPrSummary, type RawGiteaPullRequest } from './pull-request-summary'
 import { clampGiteaPage, resolveGiteaPrRepo, type GiteaLocalGitOptions } from './pull-request-read'
@@ -73,6 +73,8 @@ export async function listGiteaPullRequests(
   let hasMore = false
   let totalCount: number | null = null
   let serverPage = page
+  // The cursor is the page this call finished reading, so the next request continues after it.
+  let consumedPage = page
   for (let lookahead = 0; ; lookahead++) {
     const result = await requestJsonPageAtBase<RawGiteaPullRequest>(
       resolved.apiBase,
@@ -92,6 +94,7 @@ export async function listGiteaPullRequests(
     if (!result) {
       break
     }
+    consumedPage = serverPage
     if (totalCount === null && result.totalCount !== undefined) {
       totalCount = result.totalCount
     }
@@ -109,7 +112,7 @@ export async function listGiteaPullRequests(
   }
   return {
     items,
-    page,
+    page: consumedPage,
     hasMore,
     // The server counts unfiltered pulls; a filtered list has no count it could honestly show.
     totalCount: needsFilter ? null : totalCount

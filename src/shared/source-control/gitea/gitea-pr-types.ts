@@ -60,6 +60,7 @@ export type GiteaPrSummary = {
 
 export type GiteaPrListPage = {
   items: GiteaPrSummary[]
+  /** The last server page read for this call; a filtered read looks ahead, so the next page is `page + 1`. */
   page: number
   hasMore: boolean
   /** The server's total for the query, when it sent a count header. */
