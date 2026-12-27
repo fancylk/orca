@@ -28,7 +28,7 @@ import {
   LIST_LEADING_INSET
 } from '../../../../components/list/ListGroup'
 import { AgentLaunchNotice } from '../../../../agents/presentation/AgentLaunchNotice'
-import { checkOutcome, prCheckKey } from './pr-checks-presentation'
+import { canRerunPrChecks, checkOutcome, prCheckKey } from './pr-checks-presentation'
 import { NotReady, ScreenFrame, type ScreenProps } from '../pr-tab-screen-frame'
 import { useHostProtocolGates } from '../../../../components/host-connection/host-protocol-gates-context'
 import { useMobileLaunchAgentLabel } from '../../../../session/agent-launch/use-mobile-launch-agent-label'
@@ -100,13 +100,8 @@ export function PrChecksScreen({ tab, onBack, bottomInset = 0 }: ScreenProps) {
     }
   }
   const notice = tab.triage.noticeFor('fix-checks')
-  const isGitLab = data?.provider === 'gitlab'
   // The host reruns every failed check at once, so that is one action for the screen, not one per row.
-  const rerunnable = isGitLab
-    ? [...failing, ...cancelled].some(
-        (check) => isBrokenCheck(check) && typeof check.gitlabJobId === 'number'
-      )
-    : [...failing, ...cancelled].some(isBrokenCheck)
+  const rerunnable = canRerunPrChecks(data?.provider, [...failing, ...cancelled])
 
   return (
     <ScreenFrame

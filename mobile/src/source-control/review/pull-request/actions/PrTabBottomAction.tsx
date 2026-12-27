@@ -1,12 +1,6 @@
 import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
-import {
-  ExternalLink,
-  GitMerge,
-  GitPullRequest,
-  Sparkles,
-  type LucideIcon
-} from 'lucide-react-native'
+import { GitMerge, GitPullRequest, Sparkles, type LucideIcon } from 'lucide-react-native'
 import { SheetPrimaryButton } from '../../../../components/sheets/SheetPrimaryButton'
 import { MobilePendingButton } from '../../../../components/controls/MobilePendingButton'
 import { spacing } from '../../../../theme/mobile-theme'
@@ -29,7 +23,6 @@ import { presentPrMerge } from './pr-actions-state'
 import type { MobilePrTab } from '../use-mobile-pr-tab'
 import { prTabStylesSheet } from '../pr-tab-styles'
 import { useThemedStyles } from '../../../../theme/themed-styles'
-import { openExternalLink } from '../../../../platform/external-links/external-link'
 
 type Tone = 'primary' | 'merge' | 'secondary'
 
@@ -49,6 +42,7 @@ export function PrTabBottomAction({ tab, bottomInset }: { tab: MobilePrTab; bott
   const footerStyle = [styles.footer, { paddingBottom: Math.max(bottomInset, spacing.md) }]
   const conflicting =
     state.kind === 'ready' &&
+    !isGitea &&
     (isGitLab
       ? resolveGitLabMRMergeState({
           state: state.data.pr.state,
@@ -109,6 +103,17 @@ export function PrTabBottomAction({ tab, bottomInset }: { tab: MobilePrTab; bott
   if (prState === 'closed') {
     return errorLine ? <View style={footerStyle}>{errorLine}</View> : null
   }
+  if (isGitea) {
+    return (
+      <GiteaPrBottomAction
+        tab={tab}
+        pr={pr}
+        prState={prState}
+        errorLine={errorLine}
+        bottomInset={bottomInset}
+      />
+    )
+  }
   if (prState === 'draft') {
     return canMarkReady || errorLine ? (
       <View style={footerStyle}>
@@ -123,10 +128,6 @@ export function PrTabBottomAction({ tab, bottomInset }: { tab: MobilePrTab; bott
         ) : null}
       </View>
     ) : null
-  }
-
-  if (isGitea) {
-    return <GiteaPrBottomAction tab={tab} pr={pr} errorLine={errorLine} bottomInset={bottomInset} />
   }
   const autoMerge = actions.resolveAutoMerge(pr.autoMergeEnabled ?? false)
   const effective = { ...pr, state: prState, autoMergeEnabled: autoMerge }
@@ -241,50 +242,42 @@ export function PrTabBottomAction({ tab, bottomInset }: { tab: MobilePrTab; bott
   )
 }
 
-// Gitea merges through its own sheet with up to five methods; the browser link stands beside it.
+// Gitea keeps one primary Merge action in the footer; external links live in the top ⋯ menu.
 function GiteaPrBottomAction({
   tab,
   pr,
+  prState,
   errorLine,
   bottomInset
 }: {
   tab: MobilePrTab
   pr: PRInfo
+  prState: PRInfo['state']
   errorLine: ReactNode
   bottomInset: number
 }) {
   const styles = useThemedStyles(prTabStylesSheet)
   const t = useMobileTranslation()
   const { actions } = tab
+  const isDraft = prState === 'draft'
   const conflicting = pr.mergeable === 'CONFLICTING'
+  const canMerge = !isDraft && !conflicting
+  const reason = isDraft
+    ? t('pullRequest.prActionsState.draftHint', 'This pull request is still a draft')
+    : conflicting
+      ? t('pullRequest.gitea.mergeConflicting', 'This pull request conflicts with its base branch.')
+      : null
   return (
     <View style={[styles.footer, { paddingBottom: Math.max(bottomInset, spacing.md) }]}>
-      {errorLine ??
-        (conflicting ? (
-          <Text style={styles.reason}>
-            {t(
-              'pullRequest.gitea.mergeConflicting',
-              'This pull request conflicts with its base branch.'
-            )}
-          </Text>
-        ) : null)}
-      <View style={styles.actionRow}>
-        <ActionButton
-          tone="merge"
-          icon={GitMerge}
-          label={t('pullRequest.prActionsSection.mergeButton', 'Merge')}
-          onPress={tab.openMergeSheet}
-          busy={actions.isBusy({ kind: 'merge' })}
-          disabled={conflicting}
-          grow
-        />
-        <ActionButton
-          tone="secondary"
-          icon={ExternalLink}
-          label={t('pullRequest.gitea.openInBrowser', 'Open in browser')}
-          onPress={pr.url ? () => openExternalLink(pr.url) : undefined}
-        />
-      </View>
+      {errorLine ?? (reason ? <Text style={styles.reason}>{reason}</Text> : null)}
+      <ActionButton
+        tone="merge"
+        icon={GitMerge}
+        label={t('pullRequest.prActionsSection.mergeButton', 'Merge')}
+        onPress={tab.openMergeSheet}
+        busy={actions.isBusy({ kind: 'merge' })}
+        disabled={!canMerge}
+      />
     </View>
   )
 }

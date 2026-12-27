@@ -11,6 +11,7 @@ import {
   parseGitLabIssueOrMRNumber
 } from '../../../../../../src/shared/new-workspace/gitlab-links'
 import { linkMobileHostedReview, linkMobilePr } from '../../creation/mobile-pr-link'
+import { canLinkExistingPr } from '../mobile-pr-sidebar-presentation'
 import type { PrSidebarProvider } from '../mobile-pr-sidebar-state'
 import { TextField } from '../../../../components/composer-input/TextField'
 import { SheetHeader } from '../../../../components/nav-bar/SheetHeader'
@@ -31,6 +32,9 @@ type Props = {
 
 // Desktop's parser accepts any GitHub/GitLab host (GHES and self-managed included).
 function parseReviewReference(input: string, provider: PrSidebarProvider): number | null {
+  if (!canLinkExistingPr(provider)) {
+    return null
+  }
   if (provider === 'gitlab') {
     const link = parseGitLabIssueOrMRLink(input)
     if (link) {
@@ -71,7 +75,7 @@ export function MobileLinkPrForm({
   const parsed = parseReviewReference(input, provider)
 
   const submit = useCallback(async () => {
-    if (!client || submittingRef.current || parsed === null) {
+    if (!client || submittingRef.current || parsed === null || !canLinkExistingPr(provider)) {
       return
     }
     submittingRef.current = true
@@ -94,7 +98,7 @@ export function MobileLinkPrForm({
       setSubmitting(false)
       onSubmittingChangeRef.current?.(false)
     }
-  }, [client, isGitLab, onLinked, parsed, worktreeId])
+  }, [client, isGitLab, onLinked, parsed, provider, worktreeId])
 
   return (
     <View>

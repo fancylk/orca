@@ -26,6 +26,7 @@ import {
 } from '../pull-request/mobile-pr-sidebar-styles'
 import {
   canDockPrSidebar,
+  resolveDiffReviewPrSidebarProvider,
   resolvePresentationMode,
   shouldShowTrigger
 } from '../pull-request/mobile-pr-sidebar-presentation'
@@ -221,13 +222,17 @@ export function MobileDiffReviewScreenView({ controller, hostConnection, onBack 
           {showInlineDock ? (
             <View style={mobilePrSidebarStyles.dockColumn}>
               <MobilePRSidebar
-                provider={controller.prSidebarProvider === 'gitlab' ? 'gitlab' : 'github'}
+                provider={resolveDiffReviewPrSidebarProvider(controller.prSidebarProvider)}
                 state={controller.prSidebarState}
                 onRetry={controller.retryPRSidebar}
                 refetch={controller.refetchPRSidebar}
                 rereadSlices={controller.rereadPRSlices}
                 hostId={controller.hostId}
                 queries={controller.prQueries}
+                giteaWorkspaceRepos={controller.giteaWorkspaceRepos}
+                activeGiteaRepo={controller.activeGiteaRepo}
+                giteaSubmodulePath={controller.activeGiteaSubmodulePath}
+                onSelectGiteaRepo={controller.setSelectedGiteaSubmodulePath}
                 client={controller.client}
                 connState={controller.connState}
                 worktreeId={controller.worktreeId}
@@ -248,13 +253,17 @@ export function MobileDiffReviewScreenView({ controller, hostConnection, onBack 
             onClose={() => controller.setShowPRSidebar(false)}
           >
             <MobilePRSidebar
-              provider={controller.prSidebarProvider === 'gitlab' ? 'gitlab' : 'github'}
+              provider={resolveDiffReviewPrSidebarProvider(controller.prSidebarProvider)}
               state={controller.prSidebarState}
               onRetry={controller.retryPRSidebar}
               refetch={controller.refetchPRSidebar}
               rereadSlices={controller.rereadPRSlices}
               hostId={controller.hostId}
               queries={controller.prQueries}
+              giteaWorkspaceRepos={controller.giteaWorkspaceRepos}
+              activeGiteaRepo={controller.activeGiteaRepo}
+              giteaSubmodulePath={controller.activeGiteaSubmodulePath}
+              onSelectGiteaRepo={controller.setSelectedGiteaSubmodulePath}
               client={controller.client}
               connState={controller.connState}
               worktreeId={controller.worktreeId}

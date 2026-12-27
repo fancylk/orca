@@ -4,6 +4,7 @@ import type { GitHubPRFileViewedState } from '../../../../../src/shared/github/p
 import { useWorkspaceExecutionHost } from '../../../navigation/workspace-execution-host'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { useHostQuery } from '../../../query/host-query'
+import type { HostQueryTarget } from '../../../query/host-query-key'
 import { useLastShownData } from '../../../query/use-last-shown-data'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import type { ConnectionState } from '../../../transport/connection/connection-state'
@@ -64,14 +65,16 @@ export function buildMobilePrSidebarIdentity(args: {
     : `${args.worktreeId}\u0000${args.branch}`
 }
 
-export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
-  const { hostId, client, worktreeId, branch, headSha } = input
-  const t = useMobileTranslation()
-  const queryClient = useQueryClient()
-  const exec = useWorkspaceExecutionHost() ?? 'local'
-  const target = useMemo(() => ({ exec, worktree: worktreeId }), [exec, worktreeId])
-  const host = useMemo(() => ({ hostId, client }), [hostId, client])
-
+function useGiteaWorkspaceRepoSelection(args: {
+  host: { hostId: string; client: RpcClient | null }
+  target: HostQueryTarget
+  worktreeId: string
+  branch: string | null
+  headSha: string | null
+  supportedProvider: PrSidebarProvider | null
+  enabled: boolean
+}) {
+  const { host, target, worktreeId, branch, headSha, supportedProvider, enabled } = args
   const [selectedSubmodule, setSelectedSubmodule] = useState<{
     worktreeId: string
     path: string | null
@@ -82,22 +85,12 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
     },
     [worktreeId]
   )
-
-  const {
-    provider,
-    supportedProvider,
-    isGithubRepo,
-    isSupportedRepo,
-    probeLoaded,
-    refreshRepoProbe: refreshPRSidebarRepoProbe
-  } = useHostedReviewProviderRead({ queryClient, host, target, worktreeId })
-
   const giteaReposQuery = useHostQuery(
     giteaWorkspaceReposQuery,
     host,
     target,
     NO_WORKSPACE_REPOS_INPUT,
-    { enabled: input.demand !== undefined && supportedProvider === 'gitea' && worktreeId !== '' }
+    { enabled: enabled && supportedProvider === 'gitea' && worktreeId !== '' }
   )
   const giteaWorkspaceRepos = useMemo(
     () => selectableGiteaWorkspaceRepos(giteaReposQuery.data),
@@ -125,6 +118,58 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
   const giteaLookupSuppressed =
     activeGiteaRepo !== null && (activeGiteaRepo.detached || !activeGiteaRepo.authMatched)
 
+  return {
+    giteaReposQuery,
+    giteaWorkspaceRepos,
+    showGiteaRepoSwitcher,
+    activeGiteaRepo,
+    activeGiteaSubmodulePath,
+    setSelectedGiteaSubmodulePath,
+    effectiveBranch,
+    effectiveHeadSha,
+    giteaLookupSuppressed
+  }
+}
+
+export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
+  const { hostId, client, worktreeId, branch, headSha } = input
+  const t = useMobileTranslation()
+  const queryClient = useQueryClient()
+  const exec = useWorkspaceExecutionHost() ?? 'local'
+  const target = useMemo(() => ({ exec, worktree: worktreeId }), [exec, worktreeId])
+  const host = useMemo(() => ({ hostId, client }), [hostId, client])
+
+  const {
+    provider,
+    supportedProvider,
+    isGithubRepo,
+    isSupportedRepo,
+    probeLoaded,
+    refreshRepoProbe: refreshPRSidebarRepoProbe
+  } = useHostedReviewProviderRead({ queryClient, host, target, worktreeId })
+
+  const [showPRSidebar, setShowPRSidebar] = useState(false)
+  const [giteaReposDemanded, setGiteaReposDemanded] = useState(false)
+  const {
+    giteaReposQuery,
+    giteaWorkspaceRepos,
+    showGiteaRepoSwitcher,
+    activeGiteaRepo,
+    activeGiteaSubmodulePath,
+    setSelectedGiteaSubmodulePath,
+    effectiveBranch,
+    effectiveHeadSha,
+    giteaLookupSuppressed
+  } = useGiteaWorkspaceRepoSelection({
+    host,
+    target,
+    worktreeId,
+    branch,
+    headSha,
+    supportedProvider,
+    enabled: input.demand !== undefined || giteaReposDemanded || showPRSidebar
+  })
+
   const identity = buildMobilePrSidebarIdentity({
     worktreeId,
     branch: effectiveBranch,
@@ -133,7 +178,6 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
   const scope = identity && `${hostId}\u0000${exec}\u0000${identity}`
 
   const { demanded, detailsDemanded, raiseDemand } = usePrSidebarDemand(scope, input.demand)
-  const [showPRSidebar, setShowPRSidebar] = useState(false)
   const reviewScope = scope && `${scope}\u0000${supportedProvider ?? 'none'}`
 
   const branchInput = useMemo(
@@ -290,6 +334,7 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
   const refetchPRSidebar = useCallback(
     async (options?: PrSidebarLoadOptions): Promise<void> => {
       const includeDetails = options?.includeDetails ?? true
+      setGiteaReposDemanded(true)
       raiseDemand(includeDetails)
       // A first ask starts the reads by enabling them; a fresh cache answers without one.
       if (!demanded) {
@@ -310,15 +355,20 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
   )
 
   // Asking for details only enables their read; a failed one is read again by Retry or Refresh, never in a loop.
-  const ensurePrSidebarDetails = useCallback(() => raiseDemand(true), [raiseDemand])
+  const ensurePrSidebarDetails = useCallback(() => {
+    setGiteaReposDemanded(true)
+    raiseDemand(true)
+  }, [raiseDemand])
 
   const openPRSidebar = useCallback(() => {
     // Opening is full demand even when loaded content needs no request now.
+    setGiteaReposDemanded(true)
     raiseDemand(true)
     setShowPRSidebar(true)
   }, [raiseDemand])
 
   const retryPRSidebar = useCallback(() => {
+    setGiteaReposDemanded(true)
     raiseDemand(true)
     void rereadPRSlices(['summary', 'checks', 'details'])
   }, [raiseDemand, rereadPRSlices])

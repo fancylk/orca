@@ -44,6 +44,7 @@ export type PrActionsInput = {
   headSha?: string | null
   prRepo?: GitHubPrRepoSlug | null
   gitlabProject?: GitLabProjectRef | null
+  giteaSubmodulePath?: string | null
   checks?: readonly PRCheckDetail[]
   gitlabReviewers?: readonly GitLabAssignableUser[] | null
   gitlabAssignableUsers?: readonly GitLabAssignableUser[] | null
@@ -83,6 +84,7 @@ export function useMobilePrActions(input: PrActionsInput) {
     headSha,
     prRepo,
     gitlabProject = null,
+    giteaSubmodulePath = null,
     checks = NO_CHECKS,
     gitlabReviewers,
     gitlabAssignableUsers,
@@ -101,7 +103,7 @@ export function useMobilePrActions(input: PrActionsInput) {
     (!client
       ? noopMutations()
       : provider === 'gitea'
-        ? createGiteaPrActionMutations(client, worktreeId)
+        ? createGiteaPrActionMutations(client, worktreeId, giteaSubmodulePath)
         : provider === 'gitlab'
           ? createGitLabPrActionMutations(client, worktreeId, {
               projectRef: gitlabProject,
@@ -131,6 +133,7 @@ export function useMobilePrActions(input: PrActionsInput) {
       headSha,
       prRepo,
       gitlabProject,
+      giteaSubmodulePath,
       refetch,
       onChange: forceRender
     })
@@ -145,6 +148,7 @@ export function useMobilePrActions(input: PrActionsInput) {
       headSha,
       prRepo,
       gitlabProject,
+      giteaSubmodulePath,
       refetch,
       onChange: forceRender
     })
@@ -158,6 +162,7 @@ export function useMobilePrActions(input: PrActionsInput) {
     headSha,
     prRepo,
     gitlabProject,
+    giteaSubmodulePath,
     checks,
     gitlabReviewers,
     reviewerQueue,

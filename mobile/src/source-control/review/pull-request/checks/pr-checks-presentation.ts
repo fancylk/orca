@@ -4,8 +4,10 @@ import {
   getProviderChecksOutcome,
   summarizeProviderChecks
 } from '../../../../../../src/shared/source-control/checks/provider-check-summary'
+import { isBrokenCheck } from '../../../../../../src/shared/source-control/checks/pr-checks-fix-prompt'
 import { prStateToken } from '../../status/pr-state-token'
 import type { Translate } from '../../../../i18n/mobile-i18n'
+import type { PrSidebarProvider } from '../mobile-pr-sidebar-state'
 
 // Pure RN-free checks/badge logic follows desktop merge-state and reviewer presenters.
 
@@ -136,4 +138,33 @@ function prStateLabels(t: Translate): Record<PRState, string> {
 // Use shared prStateToken so sidebar and workspace badge agree on merged/open/closed/draft colors.
 export function prStateBadge(state: PRState, t: Translate): PRStateBadge {
   return { label: prStateLabels(t)[state] ?? state, token: prStateToken(state) }
+}
+
+/** Gitea V1 cannot rerun CI checks from the phone; hide the rerun button rather than failing on tap. */
+export function canRerunPrChecks(
+  provider: PrSidebarProvider | undefined,
+  checks: readonly PRCheckDetail[]
+): boolean {
+  if (provider === 'gitea') {
+    return false
+  }
+  if (provider === 'gitlab') {
+    return checks.some((check) => isBrokenCheck(check) && typeof check.gitlabJobId === 'number')
+  }
+  return checks.some(isBrokenCheck)
+}
+
+/** Only GitHub exposes `github.getPRCheckDetails`; GitLab uses job traces and Gitea has no check-run details RPC. */
+export function canFetchGitHubPrCheckDetails(provider: PrSidebarProvider | undefined): boolean {
+  return provider !== 'gitlab' && provider !== 'gitea'
+}
+
+export function prCheckExternalOpenLabel(provider: PrSidebarProvider, t: Translate): string {
+  if (provider === 'gitlab') {
+    return t('pullRequest.menu.openOnGitLab', 'Open on GitLab')
+  }
+  if (provider === 'gitea') {
+    return t('pullRequest.menu.openOnGitea', 'Open on Gitea')
+  }
+  return t('pullRequest.screens.openOnGitHub', 'Open on GitHub')
 }

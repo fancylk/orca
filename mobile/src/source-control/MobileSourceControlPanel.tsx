@@ -210,6 +210,7 @@ export function MobileSourceControlPanel({
     primaryAction,
     review,
     prState: prController.prSidebarState,
+    giteaSubmodulePath: prController.activeGiteaSubmodulePath,
     reviewsSupported: isHostedRepo && prBranch !== null,
     rereadPr: prController.rereadPRSlices,
     headSha: prHeadSha,

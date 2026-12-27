@@ -7,6 +7,7 @@ import { fetchWorktreeGitHubPRLink } from '../../creation/mobile-pr-link'
 import { ListGroup, ListRow } from '../../../../components/list/ListGroup'
 import { MobileStateView } from '../../../../components/feedback/MobileStateView'
 import type { MobilePrTab } from '../use-mobile-pr-tab'
+import { canLinkExistingPr } from '../mobile-pr-sidebar-presentation'
 import type { PrSidebarProvider } from '../mobile-pr-sidebar-state'
 
 type Props = {
@@ -20,6 +21,7 @@ export function PrTabEmptyState({ tab, branchCompare }: Props) {
   const t = useMobileTranslation()
   const { client, worktreeId } = tab
   const isGitLab = tab.provider === 'gitlab'
+  const linkable = canLinkExistingPr(tab.provider)
   const gitBranch = tab.gitBranch ? normalizeHostedReviewHeadRef(tab.gitBranch) : null
   // A persisted link whose PR no longer resolves gets named, so the user knows why it vanished.
   const [orphanLinkedState, setOrphanLinkedState] = useState<{
@@ -27,11 +29,11 @@ export function PrTabEmptyState({ tab, branchCompare }: Props) {
     number: number
   } | null>(null)
   const orphanLinkedPR =
-    orphanLinkedState?.provider === tab.provider ? orphanLinkedState.number : null
+    linkable && orphanLinkedState?.provider === tab.provider ? orphanLinkedState.number : null
 
   useEffect(() => {
     let cancelled = false
-    if (!client) {
+    if (!client || !linkable) {
       setOrphanLinkedState(null)
       return
     }
@@ -120,25 +122,27 @@ export function PrTabEmptyState({ tab, branchCompare }: Props) {
         }
         message={body}
       />
-      <ListGroup>
-        <ListRow
-          key="link"
-          title={
-            isGitLab
-              ? t(
-                  'pullRequest.prSidebarCreateEmptyState.linkExistingMergeRequest',
-                  'Link merge request'
-                )
-              : t(
-                  'pullRequest.prSidebarCreateEmptyState.linkExistingPullRequest',
-                  'Link pull request'
-                )
-          }
-          leading={<Link2 size={18} color={colors.textSecondary} strokeWidth={2} />}
-          disabled={!client}
-          onPress={tab.openLinkPrSheet}
-        />
-      </ListGroup>
+      {linkable ? (
+        <ListGroup>
+          <ListRow
+            key="link"
+            title={
+              isGitLab
+                ? t(
+                    'pullRequest.prSidebarCreateEmptyState.linkExistingMergeRequest',
+                    'Link merge request'
+                  )
+                : t(
+                    'pullRequest.prSidebarCreateEmptyState.linkExistingPullRequest',
+                    'Link pull request'
+                  )
+            }
+            leading={<Link2 size={18} color={colors.textSecondary} strokeWidth={2} />}
+            disabled={!client}
+            onPress={tab.openLinkPrSheet}
+          />
+        </ListGroup>
+      ) : null}
     </>
   )
 }

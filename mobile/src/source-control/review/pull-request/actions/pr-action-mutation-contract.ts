@@ -39,6 +39,7 @@ export type PrActionsEngineConfig = {
   headSha?: string | null
   prRepo?: GitHubPrRepoSlug | null
   gitlabProject?: GitLabProjectRef | null
+  giteaSubmodulePath?: string | null
   /** Re-reads what the settled action changed. */
   refetch: (action: PrActionBusyKey) => void | Promise<void>
   onChange: () => void
@@ -51,9 +52,11 @@ export function prActionsIdentity(cfg: PrActionsEngineConfig): string {
       ? cfg.gitlabProject
         ? `${cfg.gitlabProject.host}/${cfg.gitlabProject.path}`
         : ''
-      : cfg.prRepo
-        ? githubRepoIdentityKey(cfg.prRepo)
-        : ''
+      : provider === 'gitea'
+        ? (cfg.giteaSubmodulePath ?? '')
+        : cfg.prRepo
+          ? githubRepoIdentityKey(cfg.prRepo)
+          : ''
   return `${provider}:${cfg.prNumber}:${repo}`
 }
 

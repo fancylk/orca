@@ -95,3 +95,25 @@ export function giteaShortSha(sha: string | null | undefined): string | null {
   const trimmed = sha?.trim() ?? ''
   return trimmed.length > 0 ? trimmed.slice(0, 7) : null
 }
+
+/** Preserve Gitea alongside GitLab/GitHub when Diff Review passes the provider to MobilePRSidebar. */
+export function resolveDiffReviewPrSidebarProvider(
+  provider: string | null | undefined
+): PrSidebarProvider {
+  if (provider === 'gitlab' || provider === 'gitea') {
+    return provider
+  }
+  return 'github'
+}
+
+/** In dock mode, pressing Back from a Gitea file diff returns to its file list before overview. */
+export function nextDockPrSidebarScreenOnBack(
+  screen: 'checks' | 'comments' | 'files' | 'diff'
+): 'files' | null {
+  return screen === 'diff' ? 'files' : null
+}
+
+/** Gitea resolves PRs by branch without a persisted worktree link, so the GitHub/GitLab link form does not apply. */
+export function canLinkExistingPr(provider: PrSidebarProvider | undefined): boolean {
+  return provider !== 'gitea'
+}

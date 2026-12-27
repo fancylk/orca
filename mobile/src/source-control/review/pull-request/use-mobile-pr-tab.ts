@@ -133,6 +133,7 @@ export function useMobilePrTab(input: Input) {
     headSha: input.headSha,
     prRepo,
     gitlabProject,
+    giteaSubmodulePath: input.giteaSubmodulePath ?? null,
     checks: readyChecks,
     gitlabReviewers,
     refetch: rereadAfterAction

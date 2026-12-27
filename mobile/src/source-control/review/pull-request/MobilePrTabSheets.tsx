@@ -22,6 +22,7 @@ import { draftTextHash, workspaceDraftRowKey } from '../../../drafts/durable-dra
 import { useDurableDraftField } from '../../../drafts/durable-draft-fields'
 import { useWorkspaceExecutionHost } from '../../../navigation/workspace-execution-host'
 import { useThemedStyles } from '../../../theme/themed-styles'
+import { canLinkExistingPr } from './mobile-pr-sidebar-presentation'
 import { formatReviewNumber } from './mobile-gitlab-mr-adapter'
 import { GiteaPrTabMergeSheet } from './gitea/GiteaPrMergeSheet'
 
@@ -64,6 +65,9 @@ export function MobilePrTabSheets({ tab }: { tab: MobilePrTab }) {
             case 'editDescription':
               return <PrEditTextSheet tab={tab} request={request} field="body" />
             case 'linkPr':
+              if (!canLinkExistingPr(tab.provider)) {
+                return null
+              }
               return (
                 <MobileLinkPrForm
                   client={tab.client}

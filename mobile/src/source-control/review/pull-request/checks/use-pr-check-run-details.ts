@@ -12,7 +12,7 @@ import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import { fetchGitLabJobTrace } from '../mobile-gitlab-mr-rpc'
 import type { PrSidebarProvider } from '../mobile-pr-sidebar-state'
 import type { DetailEntry } from './PRCheckDetail'
-import { prCheckKey } from './pr-checks-presentation'
+import { canFetchGitHubPrCheckDetails, prCheckKey } from './pr-checks-presentation'
 import type { PrTabScope } from '../pr-tab-requests'
 
 const NO_DETAILS: Record<string, DetailEntry> = {}
@@ -94,7 +94,7 @@ export function usePrCheckRunDetails({
             ? { status: 'loaded', details }
             : { status: 'loaded', transient: true, details }
         }
-        if (provider === 'gitlab') {
+        if (!canFetchGitHubPrCheckDetails(provider)) {
           return { status: 'loaded', details: null }
         }
         const outcome = await fetchPRCheckDetails(client, worktreeId, {

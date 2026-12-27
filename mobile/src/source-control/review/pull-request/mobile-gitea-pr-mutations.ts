@@ -9,14 +9,16 @@ import type { PrActionMutations } from './actions/pr-action-mutation-contract'
  */
 export function createGiteaPrActionMutations(
   client: UnvalidatedRpcRequestPort,
-  worktreeId: string
+  worktreeId: string,
+  submodulePath?: string | null
 ): PrActionMutations {
   return {
     mergePR: (args) =>
       fetchMergeGiteaPr(client, worktreeId, {
         number: args.prNumber,
         method: args.method ?? null,
-        expectedHeadSha: args.expectedHeadSha ?? null
+        expectedHeadSha: args.expectedHeadSha ?? null,
+        submodulePath: submodulePath ?? null
       }),
     setPRAutoMerge: async () => ({
       ok: false,

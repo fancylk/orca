@@ -10,7 +10,9 @@ import {
   resolveGitHubPRStackMergeDecision,
   type GitHubPRStackMergeBlocker
 } from '../../../../../../src/shared/github/pull-requests/merge/pull-request-stack-merge'
+import type { GiteaPrMergeSettings } from '../../../../../../src/shared/source-control/gitea/gitea-pr-types'
 import type { Translate } from '../../../../i18n/mobile-i18n'
+import { presentGiteaMerge } from '../mobile-gitea-merge-presentation'
 import { presentGitLabMerge } from '../mobile-gitlab-merge-presentation'
 import type { PrSidebarProvider } from '../mobile-pr-sidebar-state'
 
@@ -179,10 +181,14 @@ export function presentPrMerge(
   pr: PRInfo,
   defaultMethod: GitHubPRMergeMethod,
   t: Translate,
-  provider: PrSidebarProvider = 'github'
+  provider: PrSidebarProvider = 'github',
+  giteaMergeSettings?: GiteaPrMergeSettings | null
 ): PrMergePresentation {
   if (provider === 'gitlab') {
     return presentGitLabMerge(pr, defaultMethod, t)
+  }
+  if (provider === 'gitea') {
+    return presentGiteaMerge(pr, defaultMethod, t, giteaMergeSettings)
   }
   const decision = resolveGitHubPRMergeState(pr)
   const blockedCopy = prMergeStateCopy(t)[decision.kind]

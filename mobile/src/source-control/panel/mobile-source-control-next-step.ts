@@ -4,6 +4,7 @@ import { resolveGitHubPRMergeMethods } from '../../../../src/shared/github/pull-
 import { getGitHubPRPrimaryReviewer } from '../../../../src/shared/github/pull-requests/pr-reviewer-display'
 import type { GitHubWorkItemDetails } from '../../../../src/shared/github/work-items/work-item-types'
 import type { PRCheckDetail } from '../../../../src/shared/github/checks/check-types'
+import type { GiteaPrMergeSettings } from '../../../../src/shared/source-control/gitea/gitea-pr-types'
 import { summarizeProviderChecks } from '../../../../src/shared/source-control/checks/provider-check-summary'
 import { getBrokenChecks } from '../../../../src/shared/source-control/checks/pr-checks-fix-prompt'
 import type {
@@ -64,6 +65,7 @@ export type BuildMobileNextStepBarArgs = {
   provider?: PrSidebarProvider
   pr: PRInfo | null
   prDetails: GitHubWorkItemDetails | null
+  giteaMergeSettings?: GiteaPrMergeSettings | null
   /** No review exists and Create is blocked; say why instead of hiding the bar (e.g. GitLab sign-in). */
   createBlocked: boolean
   /** The agent the AI buttons launch; null names it "AI". */
@@ -94,19 +96,33 @@ export function buildNextStepReviewInput(args: {
     const checks = args.checks ?? []
     const failedChecks = getBrokenChecks(checks).length
     const pendingChecks = summarizeProviderChecks(checks).pending
-    return args.provider === 'gitlab'
-      ? {
-          kind: 'gitlab',
-          review: {
-            state: args.pr.state,
-            status: args.pr.checksStatus,
-            mergeable: args.pr.mergeable,
-            mergeStateStatus: args.pr.mergeStateStatus
-          },
-          failedChecks,
-          pendingChecks
-        }
-      : { kind: 'github', pr: args.pr, failedChecks, pendingChecks }
+    if (args.provider === 'gitlab') {
+      return {
+        kind: 'gitlab',
+        review: {
+          state: args.pr.state,
+          status: args.pr.checksStatus,
+          mergeable: args.pr.mergeable,
+          mergeStateStatus: args.pr.mergeStateStatus
+        },
+        failedChecks,
+        pendingChecks
+      }
+    }
+    if (args.provider === 'gitea') {
+      return {
+        kind: 'gitea',
+        review: {
+          state: args.pr.state,
+          status: args.pr.checksStatus,
+          mergeable: args.pr.mergeable,
+          reviewDecision: args.pr.reviewDecision
+        },
+        failedChecks,
+        pendingChecks
+      }
+    }
+    return { kind: 'github', pr: args.pr, failedChecks, pendingChecks }
   }
   return args.reviewsSupported && (args.prStateKind === 'loading' || args.prStateKind === 'hidden')
     ? { kind: 'loading' }
@@ -253,7 +269,7 @@ function mergeButton(args: BuildMobileNextStepBarArgs, ready: boolean): MobileNe
     return { kind: 'hidden' }
   }
   const method = resolveGitHubPRMergeMethods(pr.mergeMethodSettings ?? null).defaultMethod
-  const merge = presentPrMerge(pr, method, t, provider)
+  const merge = presentPrMerge(pr, method, t, provider, args.giteaMergeSettings)
   return button({
     label: ready ? merge.label : t('sourceControl.nextStep.merge', 'Merge'),
     icon: 'merge',
@@ -293,7 +309,8 @@ function waitingReason(
         pr,
         resolveGitHubPRMergeMethods(pr.mergeMethodSettings ?? null).defaultMethod,
         t,
-        args.provider ?? 'github'
+        args.provider ?? 'github',
+        args.giteaMergeSettings
       ).hint ?? '')
     : ''
 }

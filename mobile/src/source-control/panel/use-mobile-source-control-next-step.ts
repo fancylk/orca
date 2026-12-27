@@ -37,6 +37,7 @@ type Params = {
   primaryAction: MobileSourceControlPrimaryAction
   review: MobileSourceControlReviewInputs
   prState: PrSidebarState
+  giteaSubmodulePath?: string | null
   /** False on hosts without PR support; the bar then stops at Create PR. */
   reviewsSupported: boolean
   /** Re-reads the parts of the PR a write changed; a failed read keeps the shown PR. */
@@ -63,6 +64,7 @@ export function useMobileSourceControlNextStep({
   primaryAction,
   review,
   prState,
+  giteaSubmodulePath = null,
   reviewsSupported,
   rereadPr,
   headSha,
@@ -91,6 +93,7 @@ export function useMobileSourceControlNextStep({
     headSha,
     prRepo,
     gitlabProject,
+    giteaSubmodulePath,
     checks: readyPr?.checks,
     gitlabReviewers: readyPr?.gitlabReviewers,
     refetch: rereadAfterAction
@@ -208,6 +211,7 @@ export function useMobileSourceControlNextStep({
         provider,
         pr,
         prDetails: readyPr?.details ?? null,
+        giteaMergeSettings: readyPr?.gitea?.merge ?? null,
         createBlocked: reviewAbsent && createPrAction.visible && Boolean(createPrAction.hint),
         agentName,
         t,
@@ -293,7 +297,13 @@ export function useMobileSourceControlNextStep({
             provider === 'gitlab'
               ? t('pullRequest.prActionsSection.mergeMrConfirmTitle', 'Merge merge request?')
               : t('pullRequest.prActionsSection.mergeConfirmTitle', 'Merge pull request?'),
-          message: presentPrMerge(pr, mergeIntent.method, t, provider).confirmMessage,
+          message: presentPrMerge(
+            pr,
+            mergeIntent.method,
+            t,
+            provider,
+            readyPr?.gitea?.merge ?? null
+          ).confirmMessage,
           confirmLabel: t('pullRequest.prActionsSection.mergeButton', 'Merge'),
           onConfirm: () => {
             setMergeIntent(null)

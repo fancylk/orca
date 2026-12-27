@@ -23,6 +23,8 @@ import {
   prDetailsQuery,
   type PrQueryScope
 } from './mobile-pr-queries'
+import { giteaPrChecksQuery, NO_GITEA_PR } from './mobile-gitea-pr-queries'
+import { giteaChecksToPrChecks } from './mobile-gitea-pr-adapter'
 import { prSidebarResourceKey, type PrSidebarState } from './mobile-pr-sidebar-state'
 import { usePrCommentPolling } from './comments/pr-comment-polling'
 
@@ -114,6 +116,43 @@ export function pollDelayMs(
   return policy.delayMs(state, checksStatus, cadence.backoffMs, hostCadence)
 }
 
+function selectChecksRead(
+  provider: 'github' | 'gitlab' | 'gitea',
+  reads: {
+    github: { data: PRCheckDetail[] | undefined; dataUpdatedAt: number; errorUpdatedAt: number }
+    gitlab: {
+      data: { checks: PRCheckDetail[] } | undefined
+      dataUpdatedAt: number
+      errorUpdatedAt: number
+    }
+    gitea: {
+      data: PRCheckDetail[] | undefined
+      dataUpdatedAt: number
+      errorUpdatedAt: number
+    }
+  }
+) {
+  if (provider === 'gitlab') {
+    return {
+      data: reads.gitlab.data?.checks,
+      dataAt: reads.gitlab.dataUpdatedAt,
+      errorAt: reads.gitlab.errorUpdatedAt
+    }
+  }
+  if (provider === 'gitea') {
+    return {
+      data: reads.gitea.data,
+      dataAt: reads.gitea.dataUpdatedAt,
+      errorAt: reads.gitea.errorUpdatedAt
+    }
+  }
+  return {
+    data: reads.github.data,
+    dataAt: reads.github.dataUpdatedAt,
+    errorAt: reads.github.errorUpdatedAt
+  }
+}
+
 // Desktop's checks-panel cadence (shared policy): 1 min while open, backing off to 2 min when nothing
 // changes and up to 15 min on failures, stopping once a merged PR's checks settle. It runs only while
 // the PR is on screen, its route is focused, the host is connected and the app is in the foreground
@@ -135,17 +174,18 @@ export function useMobilePrPolling({
       return () => setFocused(false)
     }, [])
   )
-  const pr = state.kind === 'ready' ? state.data.pr : null
+  const ready = state.kind === 'ready' ? state.data : null
+  const pr = ready?.pr ?? null
+  const provider = ready?.provider ?? 'github'
   const running = live !== false && focused && connected && pr !== null && queries !== null
   const host = queries?.host ?? NO_HOST
   const target = queries?.target ?? NO_TARGET
 
   // Each PR incarnation starts its own cadence, so a read for the last one cannot steer this one's.
-  const isGitLab = state.kind === 'ready' && state.data.provider === 'gitlab'
-  const resource =
-    state.kind === 'ready'
-      ? prSidebarResourceKey(state.data.pr, state.data.provider, state.data.gitlabProject)
-      : null
+  const isGitHub = provider === 'github'
+  const resource = ready
+    ? prSidebarResourceKey(ready.pr, ready.provider, ready.gitlabProject, ready.gitea?.repo)
+    : null
   const [cadence, setCadence] = useState(() => freshCadence(resource))
   const current = cadence.resource === resource ? cadence : freshCadence(resource)
   const prState = pr?.state
@@ -173,7 +213,7 @@ export function useMobilePrPolling({
         : refetchInterval
   })
   const checksRead = useHostQuery(prChecksQuery, host, target, queries?.checksInput ?? NO_CHECKS, {
-    enabled: running && !isGitLab && queries?.checksInput != null,
+    enabled: running && isGitHub && queries?.checksInput != null,
     refetchInterval
   })
   // Poll GitLab's lightweight checks query (skips diffs/approvals/reviewers); pause while the superset details query is fetching.
@@ -185,13 +225,31 @@ export function useMobilePrPolling({
     {
       enabled:
         running &&
-        isGitLab &&
+        provider === 'gitlab' &&
         queries?.gitlabDetailsInput != null &&
         !queries.gitlabDetailsFetching,
       refetchInterval
     }
   )
-  const showComments = running && !isGitLab && live === 'details' && queries?.detailsInput != null
+  // Poll Gitea's lightweight checks query so Checks stays genuinely Live while open.
+  const giteaChecksRead = useHostQuery(
+    giteaPrChecksQuery,
+    host,
+    target,
+    queries?.giteaDetailsInput ?? NO_GITEA_PR,
+    {
+      enabled: running && provider === 'gitea' && queries?.giteaDetailsInput != null,
+      refetchInterval
+    }
+  )
+  const giteaChecks = useMemo(
+    () =>
+      giteaChecksRead.data
+        ? giteaChecksToPrChecks(giteaChecksRead.data.checks, giteaChecksRead.data.headSha)
+        : undefined,
+    [giteaChecksRead.data]
+  )
+  const showComments = running && isGitHub && live === 'details' && queries?.detailsInput != null
   useHostQuery(prDetailsQuery, host, target, queries?.detailsInput ?? NO_PR, {
     enabled: showComments,
     notifyOnChangeProps: []
@@ -204,11 +262,18 @@ export function useMobilePrPolling({
     showComments ? refetchInterval : false,
     hasPendingCommentWrites
   )
-  const next = stepCadence(current, {
-    data: isGitLab ? gitlabChecksRead.data?.checks : checksRead.data,
-    dataAt: isGitLab ? gitlabChecksRead.dataUpdatedAt : checksRead.dataUpdatedAt,
-    errorAt: isGitLab ? gitlabChecksRead.errorUpdatedAt : checksRead.errorUpdatedAt
-  })
+  const next = stepCadence(
+    current,
+    selectChecksRead(provider, {
+      github: checksRead,
+      gitlab: gitlabChecksRead,
+      gitea: {
+        data: giteaChecks,
+        dataUpdatedAt: giteaChecksRead.dataUpdatedAt,
+        errorUpdatedAt: giteaChecksRead.errorUpdatedAt
+      }
+    })
+  )
   if (next !== cadence) {
     setCadence(next)
   }
