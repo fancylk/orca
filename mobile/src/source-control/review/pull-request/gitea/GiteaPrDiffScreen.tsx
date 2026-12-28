@@ -245,9 +245,8 @@ export function GiteaPrDiffScreen({
   const current = index !== -1 ? files[index] : undefined
   const prev = index > 0 ? files[index - 1] : undefined
   const next = index !== -1 ? files[index + 1] : undefined
-  const viewedScope = data?.gitea
-    ? { hostId: tab.hostId, repo: data.gitea.repo, number, headSha: headSha ?? '' }
-    : null
+  const viewedScope =
+    data?.gitea && headSha ? { hostId: tab.hostId, repo: data.gitea.repo, number, headSha } : null
   const { viewed, setViewed } = useGiteaViewedFiles(viewedScope)
   const isViewed = current ? viewed.has(current.path) : false
   return (

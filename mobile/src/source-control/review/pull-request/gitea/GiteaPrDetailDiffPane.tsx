@@ -1,6 +1,5 @@
-import { useMemo } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { readHostQueryLive, useHostQuery } from '../../../../query/host-query'
+import { useMemo, useState } from 'react'
+import { useHostQuery } from '../../../../query/host-query'
 import { useWorkspaceExecutionHost } from '../../../../navigation/workspace-execution-host'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import {
@@ -9,8 +8,6 @@ import {
   type GiteaPrSidebarDetails
 } from '../mobile-gitea-pr-queries'
 import { GiteaPrDiffScreenBody } from './GiteaPrDiffScreen'
-
-const NO_DIFF = { number: 0, filePath: '', headSha: null, expand: false, submodulePath: '' }
 
 /**
  * One file of the PR read in place of the Overview; the file list's order decides Prev and Next,
@@ -41,24 +38,25 @@ export function GiteaPrDetailDiffPane({
   onBack: () => void
   onChangeFile: (filePath: string) => void
 }) {
-  const queryClient = useQueryClient()
   const exec = useWorkspaceExecutionHost() ?? 'local'
   const normalizedSubmodule = normalizeGiteaSubmoduleKey(submodulePath) || undefined
   const target = useMemo(() => ({ exec, worktree: worktreeId }), [exec, worktreeId])
   const host = useMemo(() => ({ hostId, client }), [client, hostId])
   const number = details.gitea.number
   const headSha = details.gitea.headSha ?? null
+  const [expandedFor, setExpandedFor] = useState<string | null>(null)
+  const expanded = expandedFor === filePath
   const input = useMemo(
     () => ({
       number,
       filePath,
       headSha,
-      expand: false,
+      expand: expanded,
       ...(normalizedSubmodule ? { submodulePath: normalizedSubmodule } : {})
     }),
-    [filePath, headSha, normalizedSubmodule, number]
+    [expanded, filePath, headSha, normalizedSubmodule, number]
   )
-  const query = useHostQuery(giteaPrDiffQuery, host, target, input ?? NO_DIFF, {
+  const query = useHostQuery(giteaPrDiffQuery, host, target, input, {
     enabled: client !== null && number > 0
   })
   const files = details.files
@@ -78,17 +76,7 @@ export function GiteaPrDetailDiffPane({
       loading={query.isFetching}
       error={query.error ? query.error.message : null}
       onRetry={() => void query.refetch()}
-      onExpand={() =>
-        client &&
-        readHostQueryLive(
-          queryClient,
-          giteaPrDiffQuery,
-          { hostId, client },
-          target,
-          { ...input, expand: true },
-          { replace: true }
-        ).catch(() => undefined)
-      }
+      onExpand={() => setExpandedFor(filePath)}
       viewed={current ? viewed.has(current.path) : false}
       onToggleViewed={() => current && setViewed(current.path, !viewed.has(current.path))}
       onMarkViewedAndNext={

@@ -143,17 +143,21 @@ export function useMobileSourceControlNextStep({
       hasUnresolvedConflicts: primaryActionArgs.hasUnresolvedConflicts,
       hasChangesToCommit:
         primaryActionArgs.stagedCount > 0 || primaryActionArgs.stageablePaths.length > 0,
-      reviewCreation: createPrAction.eligible
-        ? createPrAction.pushFirst
-          ? 'push_and_create'
-          : 'create'
-        : 'unavailable',
+      reviewCreation:
+        giteaSubmodulePath !== null
+          ? 'unavailable'
+          : createPrAction.eligible
+            ? createPrAction.pushFirst
+              ? 'push_and_create'
+              : 'create'
+            : 'unavailable',
       review: reviewInput
     })
     return { step: next, reviewAbsent: reviewInput.kind === 'none' }
   }, [
     createPrAction.eligible,
     createPrAction.pushFirst,
+    giteaSubmodulePath,
     heldUpstreamStatus,
     pr,
     prState.kind,

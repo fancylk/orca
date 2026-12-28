@@ -12,20 +12,18 @@ import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styl
 import { SheetPrimaryButton } from '../../../../components/sheets/SheetPrimaryButton'
 import { BottomDrawer } from '../../../../components/bottom-drawer/BottomDrawer'
 import { triggerSelection } from '../../../../platform/haptics/haptics'
+import { giteaDetailsToPrInfo } from '../mobile-gitea-pr-adapter'
+import { presentGiteaMerge } from '../mobile-gitea-merge-presentation'
 import { DEFAULT_GITEA_MERGE_SETTINGS, GiteaPrMergeSheetBody } from './GiteaPrMergeSheet'
 
 /** The detail's bottom bar: one primary Merge action (or where the merge landed); external links sit in ⋯. */
 export function GiteaPrDetailFooter({
   gitea,
-  open,
-  conflicting,
   headSha,
   bottomInset,
   onMerge
 }: {
   gitea: GiteaPrDetails
-  open: boolean
-  conflicting: boolean
   headSha: string | null
   bottomInset: number
   onMerge: (
@@ -39,14 +37,12 @@ export function GiteaPrDetailFooter({
   const [mergeOpen, setMergeOpen] = useState(false)
   const [merging, setMerging] = useState(false)
   const [mergeError, setMergeError] = useState<string | null>(null)
+  const pr = giteaDetailsToPrInfo(gitea)
+  const merge = presentGiteaMerge(pr, gitea.merge.default, t, gitea.merge)
   const isDraft = gitea.state === 'draft'
-  const canMerge = open && !conflicting
-  const disabledReason = conflicting
-    ? t('pullRequest.gitea.mergeConflicting', 'This pull request conflicts with its base branch.')
-    : isDraft
-      ? t('pullRequest.prActionsState.draftHint', 'This pull request is still a draft')
-      : null
-  const showMergeButton = open || isDraft
+  const canMerge = merge.enabled
+  const disabledReason = merge.hint
+  const showMergeButton = pr.state === 'open' || isDraft
   const runMerge = async (method: GiteaMergeMethod, reviewedHeadSha: string | null) => {
     setMerging(true)
     setMergeError(null)
@@ -66,7 +62,7 @@ export function GiteaPrDetailFooter({
       <View style={[styles.footer, { paddingBottom: Math.max(bottomInset, spacing.md) }]}>
         {mergeError ? (
           <Text style={styles.error}>{mergeError}</Text>
-        ) : showMergeButton && !canMerge && disabledReason ? (
+        ) : showMergeButton && disabledReason ? (
           <Text style={styles.reason}>{disabledReason}</Text>
         ) : null}
         {gitea.state === 'merged' ? (
@@ -80,7 +76,7 @@ export function GiteaPrDetailFooter({
           <SheetPrimaryButton
             tone="merge"
             icon={GitMerge}
-            label={t('pullRequest.prActionsSection.mergeButton', 'Merge')}
+            label={canMerge ? t('pullRequest.prActionsSection.mergeButton', 'Merge') : merge.label}
             onPress={() => {
               triggerSelection()
               setMergeError(null)

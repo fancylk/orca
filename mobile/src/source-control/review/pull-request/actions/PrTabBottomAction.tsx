@@ -19,7 +19,9 @@ import { buildResolveConflictsPrompt } from '../../agent-launch/pr-ai-triage-pro
 import { useMobileLaunchAgentLabel } from '../../../../session/agent-launch/use-mobile-launch-agent-label'
 import { useHostProtocolGates } from '../../../../components/host-connection/host-protocol-gates-context'
 import { AgentLaunchNotice } from '../../../../agents/presentation/AgentLaunchNotice'
+import { presentGiteaMerge } from '../mobile-gitea-merge-presentation'
 import { presentPrMerge } from './pr-actions-state'
+import type { GiteaPrMergeSettings } from '../../../../../../src/shared/source-control/gitea/gitea-pr-types'
 import type { MobilePrTab } from '../use-mobile-pr-tab'
 import { prTabStylesSheet } from '../pr-tab-styles'
 import { useThemedStyles } from '../../../../theme/themed-styles'
@@ -61,6 +63,9 @@ export function PrTabBottomAction({ tab, bottomInset }: { tab: MobilePrTab; bott
   })
 
   if (state.kind === 'none') {
+    if (isGitea && tab.giteaSubmodulePath !== null) {
+      return null
+    }
     return (
       <View style={footerStyle}>
         <ActionButton
@@ -109,6 +114,7 @@ export function PrTabBottomAction({ tab, bottomInset }: { tab: MobilePrTab; bott
         tab={tab}
         pr={pr}
         prState={prState}
+        mergeSettings={state.data.gitea?.merge ?? null}
         errorLine={errorLine}
         bottomInset={bottomInset}
       />
@@ -247,36 +253,37 @@ function GiteaPrBottomAction({
   tab,
   pr,
   prState,
+  mergeSettings,
   errorLine,
   bottomInset
 }: {
   tab: MobilePrTab
   pr: PRInfo
   prState: PRInfo['state']
+  mergeSettings: GiteaPrMergeSettings | null
   errorLine: ReactNode
   bottomInset: number
 }) {
   const styles = useThemedStyles(prTabStylesSheet)
   const t = useMobileTranslation()
   const { actions } = tab
-  const isDraft = prState === 'draft'
-  const conflicting = pr.mergeable === 'CONFLICTING'
-  const canMerge = !isDraft && !conflicting
-  const reason = isDraft
-    ? t('pullRequest.prActionsState.draftHint', 'This pull request is still a draft')
-    : conflicting
-      ? t('pullRequest.gitea.mergeConflicting', 'This pull request conflicts with its base branch.')
-      : null
+  const merge = presentGiteaMerge(
+    { ...pr, state: prState },
+    mergeSettings?.default ?? 'merge',
+    t,
+    mergeSettings
+  )
+  const reason = merge.hint
   return (
     <View style={[styles.footer, { paddingBottom: Math.max(bottomInset, spacing.md) }]}>
       {errorLine ?? (reason ? <Text style={styles.reason}>{reason}</Text> : null)}
       <ActionButton
         tone="merge"
         icon={GitMerge}
-        label={t('pullRequest.prActionsSection.mergeButton', 'Merge')}
+        label={merge.enabled ? t('pullRequest.prActionsSection.mergeButton', 'Merge') : merge.label}
         onPress={tab.openMergeSheet}
         busy={actions.isBusy({ kind: 'merge' })}
-        disabled={!canMerge}
+        disabled={!merge.enabled}
       />
     </View>
   )

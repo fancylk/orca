@@ -9,7 +9,7 @@ import type {
 import { useHostClient } from '../../../../transport/connection/host-client-hooks'
 import { useWorkspaceRouteHandoff } from '../../../../navigation/workspace-route-handoff'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
-import { useMobileColors, useMobileColorScheme } from '../../../../theme/use-mobile-color-scheme'
+import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { pressedStyle, radii, spacing, type } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { NavBar } from '../../../../components/nav-bar/NavBar'
@@ -28,7 +28,7 @@ import { statusColor } from '../../status/pr-sidebar-status-color'
 import { PrStateIcon } from '../../status/PrStateIcon'
 import { commentRelativeTime } from '../comments/pr-comment-relative-time'
 import { giteaPrListItemKey } from '../mobile-pr-sidebar-presentation'
-import { resolveGiteaLabelColors } from './gitea-label-color'
+import { GiteaLabelPills } from './GiteaLabelPills'
 import { useGiteaPrList } from './use-gitea-pr-list'
 
 const SEARCH_DEBOUNCE_MS = 250
@@ -194,7 +194,6 @@ function GiteaPrListItemRow({
   onPress: () => void
 }) {
   const styles = useThemedStyles(stylesSheet)
-  const scheme = useMobileColorScheme()
   const t = useMobileTranslation()
   return (
     <Pressable
@@ -230,32 +229,7 @@ function GiteaPrListItemRow({
         style={styles.refs}
         text={`${item.headLabel ?? item.headRef} → ${item.baseRef}`}
       />
-      {item.labels.length > 0 ? (
-        <View style={styles.labels}>
-          {item.labels.slice(0, 4).map((label) => {
-            const adapted = resolveGiteaLabelColors(label.color, scheme)
-            return (
-              <View
-                key={label.name}
-                style={[
-                  styles.label,
-                  adapted && {
-                    backgroundColor: adapted.backgroundColor,
-                    borderColor: adapted.borderColor
-                  }
-                ]}
-              >
-                <Text
-                  style={[styles.labelText, adapted && { color: adapted.textColor }]}
-                  numberOfLines={1}
-                >
-                  {label.name}
-                </Text>
-              </View>
-            )
-          })}
-        </View>
-      ) : null}
+      <GiteaLabelPills labels={item.labels} limit={4} compact style={styles.labels} />
     </Pressable>
   )
 }
@@ -304,16 +278,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
   deletions: { color: colors.gitDecorationDeleted },
   title: { ...type.rowTitle, fontWeight: '500', color: colors.textPrimary },
   refs: { ...type.meta, color: colors.textMuted },
-  labels: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xxs },
-  label: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 1,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.bgRaised
-  },
-  labelText: { ...type.badge, color: colors.textPrimary },
+  labels: { marginTop: spacing.xxs },
   loadMore: {
     minHeight: 44,
     alignItems: 'center',

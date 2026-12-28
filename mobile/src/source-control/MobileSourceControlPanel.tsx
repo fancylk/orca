@@ -211,9 +211,9 @@ export function MobileSourceControlPanel({
     review,
     prState: prController.prSidebarState,
     giteaSubmodulePath: prController.activeGiteaSubmodulePath,
-    reviewsSupported: isHostedRepo && prBranch !== null,
+    reviewsSupported: isHostedRepo && prController.effectiveBranch !== null,
     rereadPr: prController.rereadPRSlices,
-    headSha: prHeadSha,
+    headSha: prController.effectiveHeadSha,
     showWorkflowErrors: activeTab !== 'changes',
     onMerge: openMergeSheet
   })

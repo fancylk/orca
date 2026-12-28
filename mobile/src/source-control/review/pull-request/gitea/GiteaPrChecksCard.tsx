@@ -67,8 +67,11 @@ export function GiteaPrChecksCard({
           ) : sorted.length === 0 ? (
             <Text style={styles.muted}>{t('pullRequest.gates.noChecks', 'No checks')}</Text>
           ) : (
-            sorted.map((check) => (
-              <GiteaCheckRow key={`${check.name}:${check.startedAt ?? ''}`} check={check} />
+            sorted.map((check, index) => (
+              <GiteaCheckRow
+                key={`${check.name}:${check.startedAt ?? ''}:${index}`}
+                check={check}
+              />
             ))
           )}
           {incomplete ? (

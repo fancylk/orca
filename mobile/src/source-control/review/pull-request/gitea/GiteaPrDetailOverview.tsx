@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import type { PRCheckDetail } from '../../../../../../src/shared/github/checks/check-types'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import type { Translate } from '../../../../i18n/mobile-i18n'
-import { useMobileColors, useMobileColorScheme } from '../../../../theme/use-mobile-color-scheme'
+import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { radii, spacing, type } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { ListGroup, ListRow, LIST_LEADING_INSET } from '../../../../components/list/ListGroup'
@@ -20,7 +20,7 @@ import { buildPrConflictsGate } from '../overview/gitlab-pr-tab-gates'
 import { PrDescription, PrGateIcon } from '../overview/PrTabOverviewCards'
 import { giteaMergeMethodCopy } from './GiteaPrMergeSheet'
 import { GiteaPrChecksCard } from './GiteaPrChecksCard'
-import { resolveGiteaLabelColors } from './gitea-label-color'
+import { GiteaLabelPills } from './GiteaLabelPills'
 
 /** The header, gates, labels and description of one PR, sharing native ListGroup/ListRow and PrDescription. */
 export function GiteaPrOverview({
@@ -38,7 +38,6 @@ export function GiteaPrOverview({
 }) {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
-  const scheme = useMobileColorScheme()
   const t = useMobileTranslation()
   const now = useNow(60_000)
   const { gitea } = details
@@ -117,32 +116,7 @@ export function GiteaPrOverview({
           leading={<PrGateIcon row={conflictsGate} />}
         />
       </ListGroup>
-      {gitea.labels.length > 0 ? (
-        <View style={styles.labels}>
-          {gitea.labels.map((label) => {
-            const adapted = resolveGiteaLabelColors(label.color, scheme)
-            return (
-              <View
-                key={label.name}
-                style={[
-                  styles.label,
-                  adapted && {
-                    backgroundColor: adapted.backgroundColor,
-                    borderColor: adapted.borderColor
-                  }
-                ]}
-              >
-                <Text
-                  style={[styles.labelText, adapted && { color: adapted.textColor }]}
-                  numberOfLines={1}
-                >
-                  {label.name}
-                </Text>
-              </View>
-            )
-          })}
-        </View>
-      ) : null}
+      <GiteaLabelPills labels={gitea.labels} />
       <PrDescription data={{ pr, details: details.details }} readOnly />
     </View>
   )
@@ -192,15 +166,5 @@ const stylesSheet = themedStyleSheet((colors) => ({
   stats: { ...type.rowValue, fontVariant: ['tabular-nums'] },
   statsMuted: { color: colors.textSecondary },
   additions: { color: colors.gitDecorationAdded },
-  deletions: { color: colors.gitDecorationDeleted },
-  labels: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  label: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.bgRaised
-  },
-  labelText: { ...type.meta, fontWeight: '600', color: colors.textPrimary }
+  deletions: { color: colors.gitDecorationDeleted }
 }))

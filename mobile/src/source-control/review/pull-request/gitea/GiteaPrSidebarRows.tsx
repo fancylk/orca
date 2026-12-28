@@ -1,15 +1,13 @@
-import { Text, View } from 'react-native'
 import { FileDiff, GitPullRequest } from 'lucide-react-native'
 import { ListRow } from '../../../../components/list/ListGroup'
 import { useWorkspaceRouteHandoff } from '../../../../navigation/workspace-route-handoff'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
-import { useMobileColors, useMobileColorScheme } from '../../../../theme/use-mobile-color-scheme'
-import { useThemedStyles } from '../../../../theme/themed-styles'
+import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
+import { spacing } from '../../../../theme/mobile-theme'
 import type { PrSidebarData } from '../mobile-pr-sidebar-state'
-import { mobilePrSidebarStylesSheet } from '../mobile-pr-sidebar-styles'
 import { PrChangesValue } from '../overview/PrTabOverviewCards'
 import type { MobilePrTab } from '../use-mobile-pr-tab'
-import { resolveGiteaLabelColors } from './gitea-label-color'
+import { GiteaLabelPills } from './GiteaLabelPills'
 import { useGiteaViewedFiles } from './gitea-pr-viewed-store'
 
 /** Gitea's changes row: the PR's files as the Files screen lists them, with viewed progress. */
@@ -79,36 +77,7 @@ export function GiteaPrListEntryRow({ tab }: { tab: MobilePrTab }) {
 }
 
 export function GiteaPrLabels({ data }: { data: PrSidebarData }) {
-  const styles = useThemedStyles(mobilePrSidebarStylesSheet)
-  const scheme = useMobileColorScheme()
-  const labels = data.gitea?.labels ?? []
-  if (labels.length === 0) {
-    return null
-  }
   return (
-    <View style={styles.labelRow}>
-      {labels.map((label) => {
-        const adapted = resolveGiteaLabelColors(label.color, scheme)
-        return (
-          <View
-            key={label.name}
-            style={[
-              styles.labelPill,
-              adapted && {
-                backgroundColor: adapted.backgroundColor,
-                borderColor: adapted.borderColor
-              }
-            ]}
-          >
-            <Text
-              style={[styles.labelPillText, adapted && { color: adapted.textColor }]}
-              numberOfLines={1}
-            >
-              {label.name}
-            </Text>
-          </View>
-        )
-      })}
-    </View>
+    <GiteaLabelPills labels={data.gitea?.labels ?? []} style={{ paddingHorizontal: spacing.lg }} />
   )
 }

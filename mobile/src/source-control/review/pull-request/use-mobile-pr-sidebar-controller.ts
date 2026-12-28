@@ -398,6 +398,8 @@ export function useMobilePrSidebarController(input: PrSidebarControllerInput) {
     showGiteaRepoSwitcher,
     activeGiteaRepo,
     activeGiteaSubmodulePath,
+    effectiveBranch,
+    effectiveHeadSha,
     setSelectedGiteaSubmodulePath,
     refreshPRSidebarRepoProbe,
     showPRSidebar,

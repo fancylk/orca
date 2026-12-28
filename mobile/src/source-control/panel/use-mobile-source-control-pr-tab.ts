@@ -64,6 +64,8 @@ export function useMobileSourceControlPrTab({
   const isHostedRepo = prController.prSidebarIsSupportedRepo
   const provider = prController.prSidebarProvider
   const refetchPr = prController.refetchPRSidebar
+  const effectiveBranch = prController.effectiveBranch
+  const effectiveHeadSha = prController.effectiveHeadSha
   const giteaRepoBlocksBranch =
     prController.activeGiteaRepo !== null &&
     (prController.activeGiteaRepo.detached || !prController.activeGiteaRepo.authMatched)
@@ -86,7 +88,7 @@ export function useMobileSourceControlPrTab({
         }
       : giteaRepoBlocksBranch
         ? prController.prSidebarState
-        : prBranch === null
+        : effectiveBranch === null
           ? ready
             ? {
                 kind: 'error',
@@ -162,9 +164,9 @@ export function useMobileSourceControlPrTab({
     hostConnection,
     connState,
     worktreeId,
-    gitBranch: prBranch,
+    gitBranch: effectiveBranch ?? prBranch,
     gitStatus: status,
-    headSha: prHeadSha,
+    headSha: effectiveHeadSha ?? prHeadSha,
     workspaceLabel: worktreeLabel,
     shared,
     onOpenScreen: openScreen,
@@ -180,7 +182,7 @@ export function useMobileSourceControlPrTab({
 
   const summary = branchCompareResult?.summary
   const branchCompare =
-    summary?.status === 'ready'
+    prController.activeGiteaSubmodulePath === null && summary?.status === 'ready'
       ? { commitsAhead: summary.commitsAhead, baseRef: summary.baseRef }
       : null
   return { prTab, prMenuGroups, branchCompare }

@@ -88,26 +88,5 @@ export const mobilePrSidebarStylesSheet = themedStyleSheet((colors) => ({
     color: colors.textPrimary,
     fontSize: typography.bodySize,
     fontWeight: '700'
-  },
-  // A PR's labels as outlined pills between its rows and its description.
-  labelRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg
-  },
-  labelPill: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.bgRaised
-  },
-  labelPillText: {
-    fontSize: typography.metaSize,
-    lineHeight: 17,
-    fontWeight: '600',
-    color: colors.textPrimary
   }
 }))

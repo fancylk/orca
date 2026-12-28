@@ -25,13 +25,15 @@ import { GiteaPrDetailNotReady } from './GiteaPrDetailNotReady'
 import { openExternalLink } from '../../../../platform/external-links/external-link'
 import { useClipboardWriter } from '../../../../platform/clipboard/clipboard'
 import { triggerError, triggerSelection } from '../../../../platform/haptics/haptics'
-import { giteaChecksToPrChecks, giteaDetailsToPrInfo } from '../mobile-gitea-pr-adapter'
+import { giteaChecksToPrChecks } from '../mobile-gitea-pr-adapter'
 import {
   giteaPrChecksQuery,
   giteaPrDetailsQuery,
+  giteaPrListQuery,
   normalizeGiteaSubmoduleKey,
   type GiteaPrSidebarDetails
 } from '../mobile-gitea-pr-queries'
+import { prBranchReviewQuery } from '../mobile-pr-queries'
 import { fetchMergeGiteaPr } from '../mobile-gitea-pr-rpc'
 import { GiteaPrOverview } from './GiteaPrDetailOverview'
 import { GiteaPrFilesList } from './GiteaPrFilesList'
@@ -48,8 +50,6 @@ export type Props = {
 }
 
 type Segment = 'overview' | 'files'
-
-const NO_DETAILS = { number: 0, headSha: null, submodulePath: '' }
 
 function GiteaPrDetailMain({
   details,
@@ -96,9 +96,6 @@ function GiteaPrDetailMain({
   const [copied, setCopied] = useState(false)
   const moreRef = useRef<HostInstance>(null)
   const { gitea, files } = details
-  const pr = giteaDetailsToPrInfo(gitea)
-  const open = pr.state === 'open'
-  const conflicting = pr.mergeable === 'CONFLICTING'
   const headSha = gitea.headSha ?? null
   const overviewGrouped = segment === 'overview'
   const switchOnGrey = overviewGrouped && colorScheme === 'light'
@@ -224,8 +221,6 @@ function GiteaPrDetailMain({
       ) : null}
       <GiteaPrDetailFooter
         gitea={gitea}
-        open={open}
-        conflicting={conflicting}
         headSha={headSha}
         bottomInset={bottomInset}
         onMerge={onMerge}
@@ -266,7 +261,7 @@ export function GiteaPrDetailScreen({ hostId, worktreeId, submodulePath, number 
     }),
     [headSha, normalizedSubmodule, number]
   )
-  const checksQuery = useHostQuery(giteaPrChecksQuery, host, target, checksInput ?? NO_DETAILS, {
+  const checksQuery = useHostQuery(giteaPrChecksQuery, host, target, checksInput, {
     enabled: connected && details !== undefined
   })
   const [segment, setSegment] = useState<Segment>('overview')
@@ -356,10 +351,18 @@ export function GiteaPrDetailScreen({ hostId, worktreeId, submodulePath, number 
         return { ok: false, error: outcome.error }
       }
       triggerSelection()
-      await live()
+      await Promise.all([
+        live(),
+        queryClient.invalidateQueries({
+          queryKey: ['orca', hostId, giteaPrListQuery.family, target]
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['orca', hostId, prBranchReviewQuery.family, target]
+        })
+      ])
       return { ok: true }
     },
-    [client, live, normalizedSubmodule, number, worktreeId]
+    [client, hostId, live, normalizedSubmodule, number, queryClient, target, worktreeId]
   )
 
   if (!details) {
