@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setMainHttpClient } from '../network/http-client'
 
+const invalidateScan = vi.hoisted(() => vi.fn(async () => undefined))
+
 vi.mock('./repository-ref', () => ({
   getGiteaRepoRef: async () => ({
     host: 'gitea.example',
@@ -15,6 +17,9 @@ vi.mock('./auth-config', () => ({
   giteaApiBaseUrlForRepo: async () => 'https://gitea.example/api/v1',
   getGiteaAuthConfig: async () => ({ apiBaseUrl: null, token: null }),
   giteaAuthHeadersForBaseUrl: () => ({})
+}))
+vi.mock('./client', () => ({
+  invalidateGiteaPullRequestScanForRepo: invalidateScan
 }))
 
 import { giteaMergeRefusal, mergeGiteaPullRequest } from './pull-request-merge'
@@ -88,6 +93,21 @@ describe('mergeGiteaPullRequest', () => {
     })
     const post = calls.find((call) => call.method === 'POST')!
     expect(post.body).toEqual({ Do: 'squash', head_commit_id: OLD_HEAD })
+    expect(invalidateScan).toHaveBeenCalledTimes(1)
+  })
+
+  it('turns a pre-check HTTP failure into a structured refusal instead of throwing', async () => {
+    setMainHttpClient({
+      proxySession: () => null,
+      fetch: async () => new Response('denied', { status: 403 })
+    })
+    const result = await mergeGiteaPullRequest({
+      repoPath: '/repo',
+      number: 7,
+      expectedHeadSha: OLD_HEAD
+    })
+    expect(result).toMatchObject({ ok: false, code: 'forbidden' })
+    expect(invalidateScan).not.toHaveBeenCalled()
   })
 
   it('carries the server reason for a refused merge', async () => {

@@ -38,7 +38,7 @@ function apiUrl(
   return url
 }
 
-async function requestJsonResponseAtBase<T>(
+export async function requestJsonResponseAtBase<T>(
   baseUrl: string,
   path: string,
   options: GiteaRequestOptions,
@@ -102,7 +102,7 @@ export async function requestJsonAtBase<T>(
   return response ? response.data : null
 }
 
-function hasNextPage(link: string | null): boolean | undefined {
+export function hasNextPage(link: string | null): boolean | undefined {
   // Gateways may unquote `rel="next"`; URLs and quoted values match whole so text inside them is ignored.
   const tokens = (link ?? '').matchAll(
     /<[^<>]*>|(?<![^\s;,>"])rel\s*=\s*(?:"([^"]*)"|([^\s;,"]+))|"(?:\\.|[^"\\])*"/gi
@@ -175,7 +175,7 @@ export async function requestTextAtBase(
       throw new GiteaRequestError('Gitea returned a diff that is too large to read on a phone')
     }
     const text = await response.text()
-    if (text.length > maxBytes) {
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
       throw new GiteaRequestError('Gitea returned a diff that is too large to read on a phone')
     }
     return text

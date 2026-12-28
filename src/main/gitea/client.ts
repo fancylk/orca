@@ -267,7 +267,10 @@ async function findPullRequestByExactRoute(args: {
   }
   const review = await normalizePullRequest(repo, exact)
   if (!review || !matchesBranch(exact, branchName)) {
-    throw new Error('Gitea returned an invalid pull request')
+    if (creationBase || args.throwOnFailure) {
+      throw new Error('Gitea returned an invalid pull request')
+    }
+    return null
   }
   return (await findVisible([exact])) ? review : null
 }

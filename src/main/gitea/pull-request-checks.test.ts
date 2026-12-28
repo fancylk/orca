@@ -123,21 +123,23 @@ describe('getGiteaPullRequestChecks', () => {
       [STATUSES]: () => json([]),
       [RUNS]: notFound,
       [TASKS]: (url) =>
-        json(
-          Number(url.searchParams.get('page')) === 1
-            ? [
-                { id: 1, name: 'CI', run_number: 3, status: 'failure', head_sha: 'f'.repeat(40) },
-                {
-                  id: 2,
-                  name: 'CI',
-                  run_number: 4,
-                  status: 'success',
-                  head_sha: HEAD,
-                  display_title: 'fix'
-                }
-              ]
-            : []
-        )
+        json({
+          total_count: 2,
+          workflow_runs:
+            Number(url.searchParams.get('page')) === 1
+              ? [
+                  { id: 1, name: 'CI', run_number: 3, status: 'failure', head_sha: 'f'.repeat(40) },
+                  {
+                    id: 2,
+                    name: 'CI',
+                    run_number: 4,
+                    status: 'success',
+                    head_sha: HEAD,
+                    display_title: 'fix'
+                  }
+                ]
+              : []
+        })
     })
     const result = (await getGiteaPullRequestChecks({
       repoPath: '/repo',
@@ -186,7 +188,10 @@ describe('getGiteaPullRequestChecks', () => {
       [STATUSES]: () => json([]),
       [RUNS]: (url) =>
         Number(url.searchParams.get('page')) === 1
-          ? json(full, { link: '<https://gitea.example/next>; rel="next"' })
+          ? json(
+              { total_count: 51, workflow_runs: full },
+              { link: '<https://gitea.example/next>; rel="next"' }
+            )
           : serverError()
     })
     const result = (await getGiteaPullRequestChecks({
@@ -201,5 +206,45 @@ describe('getGiteaPullRequestChecks', () => {
       conclusion: 'success'
     })
     expect(result.incomplete).toBe(true)
+  })
+
+  it('reads wrapped workflow_runs and bare array responses cleanly', async () => {
+    serve({
+      [STATUSES]: () => json([]),
+      [RUNS]: () =>
+        json({
+          total_count: 1,
+          workflow_runs: [
+            {
+              id: 10,
+              path: '.gitea/workflows/build.yml',
+              run_number: 9,
+              status: 'completed',
+              conclusion: 'success',
+              html_url: 'https://gitea.example/team/repo/actions/runs/9'
+            }
+          ]
+        })
+    })
+    const wrapped = (await getGiteaPullRequestChecks({
+      repoPath: '/repo',
+      number: 7,
+      headSha: HEAD
+    }))!
+    expect(wrapped.incomplete).toBe(false)
+    expect(wrapped.checks).toEqual([
+      expect.objectContaining({ kind: 'action', name: 'build #9', conclusion: 'success' })
+    ])
+
+    serve({
+      [STATUSES]: () => json([]),
+      [RUNS]: () => json({ total_count: 0, workflow_runs: [] })
+    })
+    const empty = (await getGiteaPullRequestChecks({
+      repoPath: '/repo',
+      number: 7,
+      headSha: HEAD
+    }))!
+    expect(empty).toMatchObject({ incomplete: false, actionsUnavailable: false, checks: [] })
   })
 })

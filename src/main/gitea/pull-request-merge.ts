@@ -2,10 +2,12 @@ import type {
   GiteaMergeMethod,
   GiteaMergePrResult
 } from '#shared/source-control/gitea/gitea-pr-types'
-import { requestJsonAtBase } from './api-request'
+import { GiteaRequestError, requestJsonAtBase } from './api-request'
 import { getGiteaAuthConfig, giteaAuthHeadersForBaseUrl } from './auth-config'
+import { invalidateGiteaPullRequestScanForRepo } from './client'
 import { trimmedGiteaText, type RawGiteaPullRequest } from './pull-request-summary'
 import { resolveGiteaPrRepo, type GiteaLocalGitOptions } from './pull-request-read'
+import { cancelUnreadResponseBody } from '../lib/unread-response-body'
 import { mainSessionFetch } from '../network/main-session-fetch'
 
 const MERGE_TIMEOUT_MS = 60_000
@@ -75,24 +77,6 @@ export async function mergeGiteaPullRequest(
   }
   const expectedHeadSha = trimmedGiteaText(args.expectedHeadSha)?.toLowerCase() ?? null
   const pullsPath = `/repos/${resolved.repoPath}/pulls/${encodeURIComponent(String(args.number))}`
-  if (expectedHeadSha) {
-    const current = await requestJsonAtBase<RawGiteaPullRequest>(
-      resolved.apiBase,
-      pullsPath,
-      { allowNotFound: true },
-      true
-    )
-    if (!current) {
-      return refused('not_found', 'The pull request does not exist, or you cannot see it.')
-    }
-    const head = trimmedGiteaText(current.head?.sha)?.toLowerCase()
-    if (head && head !== expectedHeadSha) {
-      return refused(
-        'head_moved',
-        'The pull request received new commits. Refresh, then merge again.'
-      )
-    }
-  }
   const title = trimmedGiteaText(args.title)
   const message = trimmedGiteaText(args.message)
   const body = {
@@ -103,6 +87,24 @@ export async function mergeGiteaPullRequest(
     ...(message ? { merge_message_field: message } : {})
   }
   try {
+    if (expectedHeadSha) {
+      const current = await requestJsonAtBase<RawGiteaPullRequest>(
+        resolved.apiBase,
+        pullsPath,
+        { allowNotFound: true },
+        true
+      )
+      if (!current) {
+        return refused('not_found', 'The pull request does not exist, or you cannot see it.')
+      }
+      const head = trimmedGiteaText(current.head?.sha)?.toLowerCase()
+      if (head && head !== expectedHeadSha) {
+        return refused(
+          'head_moved',
+          'The pull request received new commits. Refresh, then merge again.'
+        )
+      }
+    }
     const response = await mainSessionFetch(
       `${resolved.apiBase.replace(/\/+$/, '')}${pullsPath}/merge`,
       {
@@ -119,6 +121,8 @@ export async function mergeGiteaPullRequest(
     if (!response.ok) {
       return giteaMergeRefusal(response.status, await readErrorDetail(response))
     }
+    await cancelUnreadResponseBody(response)
+    await invalidateGiteaPullRequestScanForRepo(resolved.repo)
     // Gitea answers 200 with an empty body; the PR's page is where the result shows.
     const merged = await requestJsonAtBase<RawGiteaPullRequest>(
       resolved.apiBase,
@@ -128,6 +132,9 @@ export async function mergeGiteaPullRequest(
     )
     return { ok: true, merged: merged?.merged === true, url: merged?.html_url ?? null }
   } catch (error) {
+    if (error instanceof GiteaRequestError) {
+      return giteaMergeRefusal(error.status, null)
+    }
     const timedOut = error instanceof Error && error.name === 'TimeoutError'
     return refused(
       'unknown',

@@ -181,6 +181,25 @@ describe('listGiteaWorkspaceRepos', () => {
     expect(JSON.stringify(repos)).not.toContain('tok')
     expect(JSON.stringify(repos)).not.toContain('http://')
   })
+
+  it('recognizes a folder workspace opened inside a git subdirectory', async () => {
+    vi.stubEnv('ORCA_GITEA_TOKEN', 'tok')
+    vi.stubEnv('ORCA_GITEA_API_BASE_URL', 'http://gitea.example:3000')
+    const root = makeTempDir('orca-gitea-subdir-')
+    initRepoWithCommit(root, 'http://gitea.example:3000/team/monorepo.git', 'main')
+    const subdir = join(root, 'apps/mobile')
+    mkdirSync(subdir, { recursive: true })
+
+    const repos = await listGiteaWorkspaceRepos({ rootPath: subdir })
+    expect(repos[0]).toMatchObject({
+      submodulePath: null,
+      initialized: true,
+      provider: 'gitea',
+      giteaRepo: { host: 'gitea.example', owner: 'team', repo: 'monorepo' },
+      branch: 'main',
+      authMatched: true
+    })
+  })
 })
 
 describe('resolveAuthorizedGiteaRepoPath', () => {

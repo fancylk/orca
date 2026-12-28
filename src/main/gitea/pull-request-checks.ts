@@ -1,11 +1,18 @@
 import type { CheckStatus } from '#shared/github/pull-requests/pull-request-types'
 import type { GiteaPrCheck, GiteaPrChecks } from '#shared/source-control/gitea/gitea-pr-types'
-import { isGiteaRequestStatus, requestJsonAtBase, requestJsonPageAtBase } from './api-request'
+import {
+  hasNextPage,
+  isGiteaRequestStatus,
+  requestJsonAtBase,
+  requestJsonPageAtBase,
+  requestJsonResponseAtBase
+} from './api-request'
 import { trimmedGiteaText, type RawGiteaPullRequest } from './pull-request-summary'
 import {
   readGiteaPages,
   resolveGiteaPrRepo,
   type GiteaLocalGitOptions,
+  type GiteaPage,
   type ResolvedGiteaPrRepo
 } from './pull-request-read'
 
@@ -209,21 +216,54 @@ function latestStatusPerContext(
   return latest
 }
 
+// Gitea returns `{ total_count, workflow_runs }` for both `/actions/runs` and `/actions/tasks`; accept bare arrays too.
+function extractActionList<T>(data: unknown): T[] | null {
+  if (Array.isArray(data)) {
+    return data as T[]
+  }
+  if (
+    typeof data === 'object' &&
+    data !== null &&
+    'workflow_runs' in data &&
+    Array.isArray(data.workflow_runs)
+  ) {
+    return data.workflow_runs as T[]
+  }
+  return null
+}
+
+async function requestActionPage<T>(
+  resolved: ResolvedGiteaPrRepo,
+  path: string,
+  searchParams: Record<string, string | number>
+): Promise<GiteaPage<T> | null> {
+  const response = await requestJsonResponseAtBase<unknown>(
+    resolved.apiBase,
+    path,
+    { searchParams, timeoutMs: REQUEST_TIMEOUT_MS },
+    true
+  )
+  if (!response) {
+    return null
+  }
+  const list = extractActionList<T>(response.data)
+  if (!list) {
+    return null
+  }
+  return { list, hasMore: hasNextPage(response.headers.get('link')) }
+}
+
 async function readActionRuns(
   resolved: ResolvedGiteaPrRepo,
   headSha: string
 ): Promise<{ items: GiteaPrCheck[]; incomplete: boolean; unavailable: boolean }> {
   const runsPath = `/repos/${resolved.repoPath}/actions/runs`
   const readRuns = (page: number) =>
-    requestJsonPageAtBase<RawGiteaWorkflowRun>(
-      resolved.apiBase,
-      runsPath,
-      {
-        searchParams: { head_sha: headSha, page, limit: RUN_PAGE_SIZE },
-        timeoutMs: REQUEST_TIMEOUT_MS
-      },
-      true
-    )
+    requestActionPage<RawGiteaWorkflowRun>(resolved, runsPath, {
+      head_sha: headSha,
+      page,
+      limit: RUN_PAGE_SIZE
+    })
   // Why the first page apart: a 404 here means the listing does not exist, which later pages can never mean.
   let first: Awaited<ReturnType<typeof readRuns>>
   try {
@@ -260,12 +300,10 @@ async function readLegacyTasks(
   try {
     let quietPages = 0
     for (let page = 1; page <= LEGACY_TASK_MAX_PAGES; page++) {
-      const result = await requestJsonPageAtBase<RawGiteaActionTask>(
-        resolved.apiBase,
-        tasksPath,
-        { searchParams: { page, limit: RUN_PAGE_SIZE }, timeoutMs: REQUEST_TIMEOUT_MS },
-        true
-      )
+      const result = await requestActionPage<RawGiteaActionTask>(resolved, tasksPath, {
+        page,
+        limit: RUN_PAGE_SIZE
+      })
       if (!result) {
         return { items, incomplete: true, unavailable: false }
       }

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   giteaApiBaseUrlForRepo,
   giteaAuthHeadersForBaseUrl,
@@ -18,7 +18,12 @@ vi.mock('../github/repositories/github-ssh-host-alias-resolution', () => ({
   }
 }))
 
+beforeEach(() => {
+  vi.stubEnv('ORCA_GITEA_API_BASE_URL', '')
+})
+
 afterEach(() => {
+  vi.unstubAllEnvs()
   setGiteaApiBaseUrlResolver(null)
 })
 

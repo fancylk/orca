@@ -125,7 +125,7 @@ export async function resolveAuthorizedGiteaRepoPath(args: {
   const gitOptions = makeGitRuntimeOptions(args.localGitOptions)
   let currentRoot = args.rootPath
   let remaining = normalized
-  for (let depth = 0; depth <= MAX_GITEA_SUBMODULE_DEPTH; depth++) {
+  for (let depth = 0; depth < MAX_GITEA_SUBMODULE_DEPTH; depth++) {
     const allowed = await listSubmodulePaths(currentRoot, gitOptions)
     if (allowed.includes(remaining)) {
       const candidate = resolveSubmoduleWorktreePath(currentRoot, remaining)
@@ -133,7 +133,7 @@ export async function resolveAuthorizedGiteaRepoPath(args: {
       return candidate
     }
     const prefix = findContainingSubmodule(allowed, remaining)
-    if (!prefix || prefix === remaining || depth === MAX_GITEA_SUBMODULE_DEPTH) {
+    if (!prefix || prefix === remaining || depth === MAX_GITEA_SUBMODULE_DEPTH - 1) {
       throw new Error('Access denied: unknown submodule path')
     }
     const nextRoot = resolveSubmoduleWorktreePath(currentRoot, prefix)
@@ -186,7 +186,7 @@ async function inspectWorkspaceRepo(args: {
   remoteFs: boolean
   authConfig: GiteaAuthConfig
 }): Promise<GiteaWorkspaceRepo> {
-  if (!args.remoteFs && !(await hasLocalGitMarker(args.repoPath))) {
+  if (!args.remoteFs && args.submodulePath !== null && !(await hasLocalGitMarker(args.repoPath))) {
     return {
       submodulePath: args.submodulePath,
       displayName: args.displayName,

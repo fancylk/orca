@@ -50,7 +50,7 @@ export class RuntimeGiteaCommands {
     read: (args: {
       repoPath: string
       connectionId: string | null
-      wslDistro?: string
+      localGitOptions: { wslDistro?: string }
     }) => Promise<T>
   ): Promise<T> {
     const { repo, repoPath: rootPath } = scope?.worktreeSelector
@@ -79,7 +79,7 @@ export class RuntimeGiteaCommands {
         return read({
           repoPath,
           connectionId,
-          wslDistro: localGitOptions.wslDistro
+          localGitOptions
         })
       },
       { wake: wakeWslDistro, wslDistro: localGitOptions.wslDistro }
@@ -91,7 +91,7 @@ export class RuntimeGiteaCommands {
       listGiteaWorkspaceRepos({
         rootPath: args.repoPath,
         connectionId: args.connectionId,
-        localGitOptions: args.wslDistro ? { wslDistro: args.wslDistro } : {}
+        localGitOptions: args.localGitOptions
       })
     )
   }
