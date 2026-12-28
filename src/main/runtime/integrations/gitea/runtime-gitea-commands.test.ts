@@ -39,7 +39,13 @@ vi.mock('../../../gitea/pull-request-merge', () => ({
 
 import { RuntimeGiteaCommands } from './runtime-gitea-commands'
 
-const repo = { id: 'repo-1', path: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app' } as Repo
+const repo: Repo = {
+  id: 'repo-1',
+  path: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app',
+  displayName: 'app',
+  badgeColor: '#000000',
+  addedAt: 0
+}
 
 describe('RuntimeGiteaCommands', () => {
   beforeEach(() => {

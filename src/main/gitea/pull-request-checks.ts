@@ -217,9 +217,9 @@ function latestStatusPerContext(
 }
 
 // Gitea returns `{ total_count, workflow_runs }` for both `/actions/runs` and `/actions/tasks`; accept bare arrays too.
-function extractActionList<T>(data: unknown): T[] | null {
+function extractActionList(data: unknown): unknown[] | null {
   if (Array.isArray(data)) {
-    return data as T[]
+    return data
   }
   if (
     typeof data === 'object' &&
@@ -227,15 +227,62 @@ function extractActionList<T>(data: unknown): T[] | null {
     'workflow_runs' in data &&
     Array.isArray(data.workflow_runs)
   ) {
-    return data.workflow_runs as T[]
+    return data.workflow_runs
   }
   return null
+}
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function optionalNumber(value: unknown): number | null {
+  return typeof value === 'number' ? value : null
+}
+
+function optionalString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null
+}
+
+function parseWorkflowRun(item: unknown): RawGiteaWorkflowRun | null {
+  if (!isObjectRecord(item)) {
+    return null
+  }
+  return {
+    id: optionalNumber(item.id),
+    path: optionalString(item.path),
+    name: optionalString(item.name),
+    display_title: optionalString(item.display_title),
+    run_number: optionalNumber(item.run_number),
+    status: optionalString(item.status),
+    conclusion: optionalString(item.conclusion),
+    html_url: optionalString(item.html_url),
+    started_at: optionalString(item.started_at),
+    completed_at: optionalString(item.completed_at)
+  }
+}
+
+function parseActionTask(item: unknown): RawGiteaActionTask | null {
+  if (!isObjectRecord(item)) {
+    return null
+  }
+  return {
+    id: optionalNumber(item.id),
+    name: optionalString(item.name),
+    display_title: optionalString(item.display_title),
+    run_number: optionalNumber(item.run_number),
+    status: optionalString(item.status),
+    head_sha: optionalString(item.head_sha),
+    run_started_at: optionalString(item.run_started_at),
+    updated_at: optionalString(item.updated_at)
+  }
 }
 
 async function requestActionPage<T>(
   resolved: ResolvedGiteaPrRepo,
   path: string,
-  searchParams: Record<string, string | number>
+  searchParams: Record<string, string | number>,
+  parseItem: (item: unknown) => T | null
 ): Promise<GiteaPage<T> | null> {
   const response = await requestJsonResponseAtBase<unknown>(
     resolved.apiBase,
@@ -246,9 +293,16 @@ async function requestActionPage<T>(
   if (!response) {
     return null
   }
-  const list = extractActionList<T>(response.data)
-  if (!list) {
+  const rawList = extractActionList(response.data)
+  if (!rawList) {
     return null
+  }
+  const list: T[] = []
+  for (const item of rawList) {
+    const parsed = parseItem(item)
+    if (parsed !== null) {
+      list.push(parsed)
+    }
   }
   return { list, hasMore: hasNextPage(response.headers.get('link')) }
 }
@@ -259,11 +313,16 @@ async function readActionRuns(
 ): Promise<{ items: GiteaPrCheck[]; incomplete: boolean; unavailable: boolean }> {
   const runsPath = `/repos/${resolved.repoPath}/actions/runs`
   const readRuns = (page: number) =>
-    requestActionPage<RawGiteaWorkflowRun>(resolved, runsPath, {
-      head_sha: headSha,
-      page,
-      limit: RUN_PAGE_SIZE
-    })
+    requestActionPage(
+      resolved,
+      runsPath,
+      {
+        head_sha: headSha,
+        page,
+        limit: RUN_PAGE_SIZE
+      },
+      parseWorkflowRun
+    )
   // Why the first page apart: a 404 here means the listing does not exist, which later pages can never mean.
   let first: Awaited<ReturnType<typeof readRuns>>
   try {
@@ -300,10 +359,15 @@ async function readLegacyTasks(
   try {
     let quietPages = 0
     for (let page = 1; page <= LEGACY_TASK_MAX_PAGES; page++) {
-      const result = await requestActionPage<RawGiteaActionTask>(resolved, tasksPath, {
-        page,
-        limit: RUN_PAGE_SIZE
-      })
+      const result = await requestActionPage(
+        resolved,
+        tasksPath,
+        {
+          page,
+          limit: RUN_PAGE_SIZE
+        },
+        parseActionTask
+      )
       if (!result) {
         return { items, incomplete: true, unavailable: false }
       }

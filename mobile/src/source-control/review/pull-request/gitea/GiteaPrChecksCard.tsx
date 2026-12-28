@@ -42,6 +42,15 @@ export function GiteaPrChecksCard({
   const t = useMobileTranslation()
   const [open, setOpen] = useState(false)
   const sorted = useMemo(() => sortChecksBySeverity([...checks]), [checks])
+  const keyedChecks = useMemo(() => {
+    const counts = new Map<string, number>()
+    return sorted.map((check) => {
+      const base = `${check.name}:${check.url ?? ''}:${check.startedAt ?? ''}:${check.completedAt ?? ''}`
+      const occurrence = (counts.get(base) ?? 0) + 1
+      counts.set(base, occurrence)
+      return { key: occurrence === 1 ? base : `${base}#${occurrence}`, check }
+    })
+  }, [sorted])
   const summary = useMemo(() => checksSummary(sorted, colors, t), [sorted, colors, t])
   return (
     <View>
@@ -67,12 +76,7 @@ export function GiteaPrChecksCard({
           ) : sorted.length === 0 ? (
             <Text style={styles.muted}>{t('pullRequest.gates.noChecks', 'No checks')}</Text>
           ) : (
-            sorted.map((check, index) => (
-              <GiteaCheckRow
-                key={`${check.name}:${check.startedAt ?? ''}:${index}`}
-                check={check}
-              />
-            ))
+            keyedChecks.map(({ key, check }) => <GiteaCheckRow key={key} check={check} />)
           )}
           {incomplete ? (
             <Text style={styles.muted}>
