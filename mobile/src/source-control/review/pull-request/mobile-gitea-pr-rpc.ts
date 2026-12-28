@@ -62,7 +62,7 @@ const giteaPrDetailsRead = bindDeferredRpcOperation(
     method: 'gitea.prDetails',
     acceptance: 'require-result-or-throw-message',
     barrier: 'after-caller-barrier',
-    read: rpcResultVariant('gitea-pr-details', giteaPrDetailsSchema)
+    read: rpcResultVariant('gitea-pr-details', giteaPrDetailsSchema.nullable())
   })
 )
 
@@ -132,13 +132,6 @@ async function settle<Value>(
           : fallback
     }
   }
-}
-
-function requestFailed(method: string, error: unknown): GitHubPrMutationOutcome {
-  const fallback = translate('session.githubPrRpc.requestFailed', 'Request failed: {{method}}', {
-    method
-  })
-  return { ok: false, error: error instanceof Error ? error.message : fallback }
 }
 
 export type FetchGiteaPrListArgs = {
@@ -273,35 +266,23 @@ export async function fetchMergeGiteaPr(
     submodulePath?: string | null
   }
 ): Promise<GitHubPrMutationOutcome> {
-  let reply: RpcResponse
-  try {
-    reply = await giteaMergePrWrite.request(client, {
-      ...giteaScopeParams(worktreeId, args.submodulePath),
-      number: args.number,
-      ...(args.method ? { method: args.method } : {}),
-      ...(args.expectedHeadSha
-        ? { expectedHeadSha: args.expectedHeadSha }
-        : { expectedHeadSha: null }),
-      ...(args.title ? { title: args.title } : {}),
-      ...(args.message ? { message: args.message } : {})
-    })
-  } catch (error) {
-    return requestFailed(giteaMergePrWrite.operation.method, error)
+  const outcome = await settle(
+    giteaMergePrWrite.operation.method,
+    giteaMergePrWrite.interpret,
+    () =>
+      giteaMergePrWrite.request(client, {
+        ...giteaScopeParams(worktreeId, args.submodulePath),
+        number: args.number,
+        ...(args.method ? { method: args.method } : {}),
+        ...(args.expectedHeadSha
+          ? { expectedHeadSha: args.expectedHeadSha }
+          : { expectedHeadSha: null }),
+        ...(args.title ? { title: args.title } : {}),
+        ...(args.message ? { message: args.message } : {})
+      })
+  )
+  if (!outcome.ok) {
+    return outcome
   }
-  try {
-    const result = giteaMergePrWrite.interpret(reply)
-    return result.ok ? { ok: true } : { ok: false, error: result.error }
-  } catch (error) {
-    const fallback = translate('session.githubPrRpc.requestFailed', 'Request failed: {{method}}', {
-      method: giteaMergePrWrite.operation.method
-    })
-    return {
-      ok: false,
-      error: !reply.ok
-        ? refusedRpcMessageOrFallback(error, fallback)
-        : error instanceof Error
-          ? error.message
-          : fallback
-    }
-  }
+  return outcome.result.ok ? { ok: true } : { ok: false, error: outcome.result.error }
 }

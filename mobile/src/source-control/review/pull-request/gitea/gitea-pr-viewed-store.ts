@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { GiteaPrRepo } from '../../../../../../src/shared/source-control/gitea/gitea-pr-types'
 
 const PREFIX = 'orca.gitea.pr.viewed.v1:'
+// Mirrors PAGE_STORAGE_MAX_KEY_CHARS in mobile-web-shell so long repo paths stay readable on web shell.
+const MAX_STORAGE_KEY_CHARS = 256
 
 export type GiteaViewedScope = {
   hostId: string
@@ -12,13 +14,29 @@ export type GiteaViewedScope = {
   headSha: string
 }
 
-function prPrefix(scope: Omit<GiteaViewedScope, 'headSha'>): string {
+function hashRepoScope(value: string): string {
+  let h1 = 0x811c9dc5
+  let h2 = 0x01000193
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value.charCodeAt(i)
+    h1 = Math.imul(h1 ^ ch, 0x01000193)
+    h2 = Math.imul(h2 ^ (ch + i), 0x85ebca6b)
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`
+}
+
+function prPrefix(scope: Omit<GiteaViewedScope, 'headSha'>, headSha?: string): string {
   const { host, owner, repo } = scope.repo
-  return `${PREFIX}${scope.hostId}:${host}/${owner}/${repo}:${scope.number}:`
+  const repoId = `${host}/${owner}/${repo}`
+  const direct = `${PREFIX}${scope.hostId}:${repoId}:${scope.number}:`
+  if (headSha === undefined || `${direct}${headSha}`.length <= MAX_STORAGE_KEY_CHARS) {
+    return direct
+  }
+  return `${PREFIX}${scope.hostId}:h:${hashRepoScope(repoId)}:${scope.number}:`
 }
 
 export function giteaViewedStorageKey(scope: GiteaViewedScope): string {
-  return `${prPrefix(scope)}${scope.headSha}`
+  return `${prPrefix(scope, scope.headSha)}${scope.headSha}`
 }
 
 /** The viewed paths of one head; a missing entry is an empty set, never an error. */
@@ -60,20 +78,76 @@ export async function pruneGiteaViewedHeads(prKey: string, key: string): Promise
 }
 
 type ViewedState = { key: string | null; paths: ReadonlySet<string> }
+type ViewedListener = (paths: ReadonlySet<string>) => void
 
 const NO_PATHS: ReadonlySet<string> = new Set()
+const viewedCache = new Map<string, ReadonlySet<string>>()
+const viewedListeners = new Map<string, Set<ViewedListener>>()
+
+function publishViewedPaths(key: string, paths: ReadonlySet<string>): void {
+  viewedCache.set(key, paths)
+  const subs = viewedListeners.get(key)
+  if (!subs) {
+    return
+  }
+  for (const listener of subs) {
+    listener(paths)
+  }
+}
+
+export function subscribeGiteaViewedPaths(key: string, listener: ViewedListener): () => void {
+  let subs = viewedListeners.get(key)
+  if (!subs) {
+    subs = new Set()
+    viewedListeners.set(key, subs)
+  }
+  subs.add(listener)
+  return () => {
+    subs?.delete(listener)
+    if (subs?.size === 0) {
+      viewedListeners.delete(key)
+    }
+  }
+}
+
+export function setGiteaViewedPath(key: string, filePath: string, value: boolean): void {
+  const next = new Set(viewedCache.get(key) ?? NO_PATHS)
+  if (value) {
+    next.add(filePath)
+  } else {
+    next.delete(filePath)
+  }
+  publishViewedPaths(key, next)
+  void writeGiteaViewedPaths(key, [...next])
+}
+
+export function resetGiteaViewedStoreCache(): void {
+  viewedCache.clear()
+  viewedListeners.clear()
+}
 
 /** Viewed files for one PR head, remembered across launches and reset by any new head. */
 export function useGiteaViewedFiles(scope: GiteaViewedScope | null) {
-  const prKey = scope ? prPrefix(scope) : null
   const key = scope ? giteaViewedStorageKey(scope) : null
-  const [state, setState] = useState<ViewedState>({ key: null, paths: NO_PATHS })
+  const prKey = scope && key ? key.slice(0, key.length - scope.headSha.length) : null
+  const [state, setState] = useState<ViewedState>(() => {
+    const cached = key ? viewedCache.get(key) : undefined
+    return cached && key ? { key, paths: cached } : { key: null, paths: NO_PATHS }
+  })
   const earlyEdits = useRef(new Map<string, boolean>())
 
   // Strings, not the scope object: callers build it inline, so the object is new every render.
   useEffect(() => {
     if (!key || !prKey) {
       return
+    }
+    const unsubscribe = subscribeGiteaViewedPaths(key, (paths) => {
+      setState({ key, paths })
+    })
+    const cached = viewedCache.get(key)
+    if (cached) {
+      setState({ key, paths: cached })
+      return unsubscribe
     }
     let cancelled = false
     // A tap that lands before storage answers replays over what storage held instead of losing to it.
@@ -82,7 +156,8 @@ export function useGiteaViewedFiles(scope: GiteaViewedScope | null) {
       if (cancelled) {
         return
       }
-      const paths = new Set(stored)
+      const existing = viewedCache.get(key)
+      const paths = new Set(existing ?? stored)
       for (const [path, viewed] of early) {
         if (viewed) {
           paths.add(path)
@@ -90,7 +165,7 @@ export function useGiteaViewedFiles(scope: GiteaViewedScope | null) {
           paths.delete(path)
         }
       }
-      setState({ key, paths })
+      publishViewedPaths(key, paths)
       if (early.size > 0) {
         void writeGiteaViewedPaths(key, [...paths])
       }
@@ -98,11 +173,17 @@ export function useGiteaViewedFiles(scope: GiteaViewedScope | null) {
     void pruneGiteaViewedHeads(prKey, key)
     return () => {
       cancelled = true
+      unsubscribe()
     }
   }, [key, prKey])
 
-  const loaded = key !== null && state.key === key
-  const viewed = loaded ? state.paths : NO_PATHS
+  const loaded = key !== null && (state.key === key || viewedCache.has(key))
+  const viewed =
+    key !== null && state.key === key
+      ? state.paths
+      : key
+        ? (viewedCache.get(key) ?? NO_PATHS)
+        : NO_PATHS
 
   const setViewed = useCallback(
     (filePath: string, value: boolean) => {
@@ -113,16 +194,9 @@ export function useGiteaViewedFiles(scope: GiteaViewedScope | null) {
         earlyEdits.current.set(filePath, value)
         return
       }
-      const next = new Set(viewed)
-      if (value) {
-        next.add(filePath)
-      } else {
-        next.delete(filePath)
-      }
-      setState({ key, paths: next })
-      void writeGiteaViewedPaths(key, [...next])
+      setGiteaViewedPath(key, filePath, value)
     },
-    [key, loaded, viewed]
+    [key, loaded]
   )
 
   return { viewed, setViewed }

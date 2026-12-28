@@ -98,7 +98,7 @@ const DECLARED_PAGE_ROUTES = [
   {
     pathname: '/h/[hostId]/review/[worktreeId]',
     grants: ['navigate', 'storage', 'externalLink', 'haptics', 'native.clipboard.write'],
-    optionalGrants: [DEVICE_STORE_GRANT]
+    optionalGrants: [DEVICE_STORE_GRANT, 'native.storage.read']
   },
   // A bot's Items page, pushed over its session in the same document, which draws it under its own grants;
   // these stay within the session's so the push stays in-document.

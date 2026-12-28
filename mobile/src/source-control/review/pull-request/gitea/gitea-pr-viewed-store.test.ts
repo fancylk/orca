@@ -16,6 +16,9 @@ import {
   giteaViewedStorageKey,
   pruneGiteaViewedHeads,
   readGiteaViewedPaths,
+  resetGiteaViewedStoreCache,
+  setGiteaViewedPath,
+  subscribeGiteaViewedPaths,
   writeGiteaViewedPaths
 } from './gitea-pr-viewed-store'
 
@@ -29,7 +32,10 @@ const key = giteaViewedStorageKey(scope)
 const prPrefix = key.slice(0, key.lastIndexOf(':') + 1)
 
 describe('Gitea viewed files store', () => {
-  beforeEach(() => storage.clear())
+  beforeEach(() => {
+    storage.clear()
+    resetGiteaViewedStoreCache()
+  })
 
   it('keys one head of one pull request on one host, so no two of them share what was seen', () => {
     expect(key).toBe('orca.gitea.pr.viewed.v1:desktop-1:gitea.example.com/acme/app:7:aaaa')
@@ -61,5 +67,43 @@ describe('Gitea viewed files store', () => {
 
     await writeGiteaViewedPaths(key, [])
     expect(storage.has(key)).toBe(false)
+  })
+
+  it('synchronizes viewed path updates across subscribers for the same key', () => {
+    const a: string[][] = []
+    const b: string[][] = []
+    const unsubA = subscribeGiteaViewedPaths(key, (paths) => a.push([...paths]))
+    const unsubB = subscribeGiteaViewedPaths(key, (paths) => b.push([...paths]))
+
+    setGiteaViewedPath(key, 'src/a.ts', true)
+    setGiteaViewedPath(key, 'src/b.ts', true)
+    unsubA()
+    setGiteaViewedPath(key, 'src/a.ts', false)
+    unsubB()
+
+    expect(a).toEqual([['src/a.ts'], ['src/a.ts', 'src/b.ts']])
+    expect(b).toEqual([['src/a.ts'], ['src/a.ts', 'src/b.ts'], ['src/b.ts']])
+  })
+
+  it('hashes overlong repository paths so the key stays within 256 chars and preserves host prefix', () => {
+    const hostId = '12345678-1234-1234-1234-1234567890ab'
+    const headSha = 'a'.repeat(64)
+    const longKey = giteaViewedStorageKey({
+      hostId,
+      repo: { host: 'git.example.com', owner: 'o'.repeat(90), repo: 'r'.repeat(90) },
+      number: 42,
+      headSha
+    })
+    expect(longKey.length).toBeLessThanOrEqual(256)
+    expect(longKey.startsWith(`orca.gitea.pr.viewed.v1:${hostId}:h:`)).toBe(true)
+    expect(longKey.endsWith(`:42:${headSha}`)).toBe(true)
+
+    const differentRepoKey = giteaViewedStorageKey({
+      hostId,
+      repo: { host: 'git.example.com', owner: 'o'.repeat(90), repo: `${'r'.repeat(89)}x` },
+      number: 42,
+      headSha
+    })
+    expect(differentRepoKey).not.toBe(longKey)
   })
 })

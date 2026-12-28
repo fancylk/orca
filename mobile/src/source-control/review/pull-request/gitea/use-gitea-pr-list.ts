@@ -5,7 +5,7 @@ import type {
   GiteaPrListState,
   GiteaPrSummary
 } from '../../../../../../src/shared/source-control/gitea/gitea-pr-types'
-import { useHostQueries } from '../../../../query/host-query'
+import { readHostQueryLive, useHostQueries } from '../../../../query/host-query'
 import { useWorkspaceExecutionHost } from '../../../../navigation/workspace-execution-host'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import {
@@ -111,15 +111,20 @@ export function useGiteaPrList(args: {
     }
     setPaging({ key, pages: [...pages, nextPage], autoAdvances: autoAdvances + 1 })
   }, [autoAdvances, emptyWithMore, key, nextPage, pages])
-  // The family prefix matches every page of every filter; a refresh or retry rereads the pages on screen.
-  const refetchPages = useCallback(
-    () =>
-      queryClient.refetchQueries(
-        { queryKey: ['orca', hostId, giteaPrListQuery.family, target] },
-        { cancelRefetch: true }
-      ),
-    [hostId, queryClient, target]
-  )
+  // Explicit Refresh/Retry reads live so a stopped WSL distro can wake up.
+  const refetchPages = useCallback(async () => {
+    if (!client) {
+      return
+    }
+    const reader = { hostId, client }
+    await Promise.all(
+      inputs.map((input) =>
+        readHostQueryLive(queryClient, giteaPrListQuery, reader, target, input, {
+          replace: true
+        }).catch(() => undefined)
+      )
+    )
+  }, [client, hostId, inputs, queryClient, target])
   return {
     items: combined.items,
     loading: !combined.settled,
