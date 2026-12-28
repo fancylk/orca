@@ -12,6 +12,7 @@ import { SheetPrimaryButton } from '../../../../components/sheets/SheetPrimaryBu
 import { ListGroup, ListRow } from '../../../../components/list/ListGroup'
 import { useThemedStyles } from '../../../../theme/themed-styles'
 import { prSheetStylesSheet } from '../pr-tab-styles'
+import { presentGiteaMerge } from '../mobile-gitea-merge-presentation'
 import { readyPrData, type MobilePrTab } from '../use-mobile-pr-tab'
 import type { PrTabSheetRequest } from '../pr-tab-requests'
 
@@ -168,23 +169,14 @@ export function GiteaPrTabMergeSheet({
     return null
   }
   const pr = data.pr
-  const conflicting = pr.mergeable === 'CONFLICTING'
-  const canMerge =
-    !conflicting && pr.state !== 'draft' && pr.state !== 'closed' && pr.state !== 'merged'
+  const merge = presentGiteaMerge(pr, data.gitea?.merge.default ?? 'merge', t, data.gitea?.merge)
   return (
     <GiteaPrMergeSheetBody
       number={pr.number}
       base={pr.baseRefName ?? 'main'}
       settings={data.gitea?.merge ?? DEFAULT_GITEA_MERGE_SETTINGS}
-      canMerge={canMerge}
-      reason={
-        conflicting
-          ? t(
-              'pullRequest.gitea.mergeConflicting',
-              'This pull request conflicts with its base branch.'
-            )
-          : null
-      }
+      canMerge={merge.enabled}
+      reason={merge.enabled ? null : merge.hint}
       reviewedHeadSha={reviewedHeadSha}
       busy={tab.actions.isBusy({ kind: 'merge' })}
       error={tab.actions.error}

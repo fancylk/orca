@@ -216,7 +216,11 @@ export function useMobileSourceControlNextStep({
         pr,
         prDetails: readyPr?.details ?? null,
         giteaMergeSettings: readyPr?.gitea?.merge ?? null,
-        createBlocked: reviewAbsent && createPrAction.visible && Boolean(createPrAction.hint),
+        createBlocked:
+          giteaSubmodulePath === null &&
+          reviewAbsent &&
+          createPrAction.visible &&
+          Boolean(createPrAction.hint),
         agentName,
         t,
         busy: {

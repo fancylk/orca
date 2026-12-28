@@ -237,9 +237,9 @@ export function MobileDiffReviewScreenView({ controller, hostConnection, onBack 
                 connState={controller.connState}
                 worktreeId={controller.worktreeId}
                 hostConnection={hostConnection}
-                gitBranch={controller.prSidebarBranch}
+                gitBranch={controller.effectiveBranch}
                 gitStatus={gitStatus}
-                headSha={controller.prSidebarHeadSha}
+                headSha={controller.effectiveHeadSha}
                 bottomInset={insets.bottom}
                 workspaceLabel={controller.worktreeLabel}
               />
@@ -268,9 +268,9 @@ export function MobileDiffReviewScreenView({ controller, hostConnection, onBack 
               connState={controller.connState}
               worktreeId={controller.worktreeId}
               hostConnection={hostConnection}
-              gitBranch={controller.prSidebarBranch}
+              gitBranch={controller.effectiveBranch}
               gitStatus={gitStatus}
-              headSha={controller.prSidebarHeadSha}
+              headSha={controller.effectiveHeadSha}
               workspaceLabel={controller.worktreeLabel}
             />
           </RightDrawer>

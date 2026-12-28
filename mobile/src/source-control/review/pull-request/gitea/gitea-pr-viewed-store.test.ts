@@ -13,6 +13,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }))
 
 import {
+  applyGiteaViewedLoad,
   giteaViewedStorageKey,
   pruneGiteaViewedHeads,
   readGiteaViewedPaths,
@@ -105,5 +106,18 @@ describe('Gitea viewed files store', () => {
       headSha
     })
     expect(differentRepoKey).not.toBe(longKey)
+  })
+
+  it('does not replay stale early edits over an already-published cache state', async () => {
+    const staleEarly = new Map<string, boolean>([['src/a.ts', true]])
+
+    // Another component published first and the user then unchecked src/a.ts.
+    applyGiteaViewedLoad(key, ['src/a.ts'])
+    setGiteaViewedPath(key, 'src/a.ts', false)
+    await Promise.resolve()
+
+    const result = applyGiteaViewedLoad(key, ['src/a.ts'], staleEarly)
+    expect([...result]).toEqual([])
+    expect(storage.has(key)).toBe(false)
   })
 })

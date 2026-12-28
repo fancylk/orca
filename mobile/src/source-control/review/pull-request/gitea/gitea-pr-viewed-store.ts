@@ -83,6 +83,48 @@ type ViewedListener = (paths: ReadonlySet<string>) => void
 const NO_PATHS: ReadonlySet<string> = new Set()
 const viewedCache = new Map<string, ReadonlySet<string>>()
 const viewedListeners = new Map<string, Set<ViewedListener>>()
+const viewedInFlight = new Map<string, Promise<string[]>>()
+
+function loadGiteaViewedPathsOnce(key: string): Promise<string[]> {
+  const pending = viewedInFlight.get(key)
+  if (pending) {
+    return pending
+  }
+  const promise = readGiteaViewedPaths(key).finally(() => {
+    viewedInFlight.delete(key)
+  })
+  viewedInFlight.set(key, promise)
+  return promise
+}
+
+/** Publishes the first read for a key; never replays stale early taps over a newer cached state. */
+export function applyGiteaViewedLoad(
+  key: string,
+  stored: readonly string[],
+  early?: ReadonlyMap<string, boolean>
+): ReadonlySet<string> {
+  const existing = viewedCache.get(key)
+  if (existing) {
+    return existing
+  }
+  const paths = new Set(stored)
+  let changed = false
+  if (early) {
+    for (const [path, viewed] of early) {
+      changed = true
+      if (viewed) {
+        paths.add(path)
+      } else {
+        paths.delete(path)
+      }
+    }
+  }
+  publishViewedPaths(key, paths)
+  if (changed) {
+    void writeGiteaViewedPaths(key, [...paths])
+  }
+  return paths
+}
 
 function publishViewedPaths(key: string, paths: ReadonlySet<string>): void {
   viewedCache.set(key, paths)
@@ -124,6 +166,7 @@ export function setGiteaViewedPath(key: string, filePath: string, value: boolean
 export function resetGiteaViewedStoreCache(): void {
   viewedCache.clear()
   viewedListeners.clear()
+  viewedInFlight.clear()
 }
 
 /** Viewed files for one PR head, remembered across launches and reset by any new head. */
@@ -142,6 +185,7 @@ export function useGiteaViewedFiles(scope: GiteaViewedScope | null) {
       return
     }
     const unsubscribe = subscribeGiteaViewedPaths(key, (paths) => {
+      earlyEdits.current.clear()
       setState({ key, paths })
     })
     const cached = viewedCache.get(key)
@@ -152,23 +196,12 @@ export function useGiteaViewedFiles(scope: GiteaViewedScope | null) {
     let cancelled = false
     // A tap that lands before storage answers replays over what storage held instead of losing to it.
     const early = (earlyEdits.current = new Map<string, boolean>())
-    void readGiteaViewedPaths(key).then((stored) => {
+    void loadGiteaViewedPathsOnce(key).then((stored) => {
       if (cancelled) {
         return
       }
-      const existing = viewedCache.get(key)
-      const paths = new Set(existing ?? stored)
-      for (const [path, viewed] of early) {
-        if (viewed) {
-          paths.add(path)
-        } else {
-          paths.delete(path)
-        }
-      }
-      publishViewedPaths(key, paths)
-      if (early.size > 0) {
-        void writeGiteaViewedPaths(key, [...paths])
-      }
+      applyGiteaViewedLoad(key, stored, early)
+      early.clear()
     })
     void pruneGiteaViewedHeads(prKey, key)
     return () => {

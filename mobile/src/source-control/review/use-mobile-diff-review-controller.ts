@@ -261,6 +261,8 @@ export function useMobileDiffReviewController(input: ControllerInput) {
     worktreeId,
     prSidebarBranch,
     prSidebarHeadSha,
+    effectiveBranch: prSidebar.effectiveBranch,
+    effectiveHeadSha: prSidebar.effectiveHeadSha,
     github,
     // Threads only line up when the local branch is at the PR head; otherwise the file says so.
     ...mobileDiffReviewThreadsForItem(github, currentItem),
