@@ -1,3 +1,4 @@
+// Guards large-repo branch PR lookup regressions: non-ASCII encoding, Gitea 1.25 unfiltered lists, and stale-merged fallback.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setMainHttpClient } from '../network/http-client'
 

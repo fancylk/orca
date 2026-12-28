@@ -1,3 +1,4 @@
+// Guards merge safety: refusing stale expectedHeadSha before POST and returning structured refusals on pre-check failures.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setMainHttpClient } from '../network/http-client'
 

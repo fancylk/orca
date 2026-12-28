@@ -1,3 +1,4 @@
+// Guards viewed-state data integrity, key hashing/scoping, cross-subscriber sync, and stale early-edit replay races.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const storage = vi.hoisted(() => new Map<string, string>())

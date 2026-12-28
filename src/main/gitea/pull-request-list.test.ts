@@ -1,3 +1,4 @@
+// Guards look-ahead pagination cursor integrity for merged-only filtering and unverified search totalCount suppression.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setMainHttpClient } from '../network/http-client'
 

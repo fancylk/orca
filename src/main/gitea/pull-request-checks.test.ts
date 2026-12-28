@@ -1,3 +1,4 @@
+// Guards check/Actions parser and pagination regressions: context dedupe, incomplete-page flags, and wrapped workflow_runs replies.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setMainHttpClient } from '../network/http-client'
 

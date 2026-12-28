@@ -1,3 +1,4 @@
+// Guards unified diff parser integrity: line numbering, renames, binary/no-newline markers, C-quoted paths, and fold thresholds.
 import { describe, expect, it } from 'vitest'
 import {
   countGiteaDiffLines,

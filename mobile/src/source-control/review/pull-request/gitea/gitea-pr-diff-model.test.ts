@@ -1,3 +1,4 @@
+// Guards word-diff range slicing across syntax tokens, whitespace-only filtering, and CJK/emoji column widths.
 import { describe, expect, it } from 'vitest'
 import type {
   GiteaDiffHunk,

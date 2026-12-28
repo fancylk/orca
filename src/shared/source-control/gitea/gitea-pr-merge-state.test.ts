@@ -1,3 +1,4 @@
+// Guards Gitea merge-state and next-step decision invariants (blocking drafts/conflicts/reviews, never offering auto-merge).
 import { describe, expect, it } from 'vitest'
 import { resolveSourceControlNextStep } from '../decisions/source-control-next-step-decision'
 import { resolveGiteaPRMergeState } from './gitea-pr-merge-state'

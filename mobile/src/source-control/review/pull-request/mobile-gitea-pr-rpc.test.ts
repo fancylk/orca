@@ -1,3 +1,4 @@
+// Guards wire-contract regressions: nullable gitea.prDetails replies and structured merge refusal preservation.
 import { describe, expect, it, vi } from 'vitest'
 import type { UnvalidatedRpcRequestPort } from '../../../transport/rpc/unvalidated-rpc-request-port'
 import { fetchGiteaPrDetails, fetchMergeGiteaPr } from './mobile-gitea-pr-rpc'

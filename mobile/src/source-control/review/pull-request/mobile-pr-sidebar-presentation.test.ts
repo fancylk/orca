@@ -1,3 +1,4 @@
+// Guards Gitea submodule scope forwarding, query/list key collision isolation, legacy fallback, and merge/gate invariants.
 import { describe, expect, it, vi } from 'vitest'
 import type { PRCheckDetail } from '../../../../../src/shared/github/checks/check-types'
 import type { PRInfo } from '../../../../../src/shared/github/pull-requests/pull-request-types'

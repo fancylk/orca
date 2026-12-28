@@ -1,3 +1,4 @@
+// Guards cross-platform WSL path routing by ensuring wslDistro is forwarded to every Gitea operation.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Repo } from '#shared/repository/repo-types'
 

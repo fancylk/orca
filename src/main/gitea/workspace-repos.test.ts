@@ -1,3 +1,4 @@
+// Guards security boundaries: mirror-proxy/foreign-host isolation, 4-layer submodule containment, and secret-free wire payloads.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
