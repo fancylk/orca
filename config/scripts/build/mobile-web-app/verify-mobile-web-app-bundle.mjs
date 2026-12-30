@@ -66,8 +66,10 @@ export const MOBILE_WEB_APP_HOST_CATALOG_MAX_BYTES = 1024 * 1024
 // +16 KiB for main's growth since, 94 merges touching mobile code, to 12,699,706 (2026-11-28);
 // +240 KiB of room at 12,700,609 while the compiler's memo-cache cost is trimmed (2026-11-28);
 // +32 KiB when main reached 12,960,875 after message replies (#42650) crossed the 12,959,744 fence (2026-12-04);
-// +128 KiB for the teammate shared-agent screens (~70 KB) on top of that.
-export const MOBILE_WEB_APP_BUNDLE_MAX_EAGER_BYTES = 12 * 1024 * 1024 + 528 * 1024
+// +128 KiB for the teammate shared-agent screens (~70 KB) on top of that;
+// +64 KiB when the mobile Gitea PR screens (list, detail, merge on the overview header) joined the page,
+// at 13,179,217 bytes (2026-12-30).
+export const MOBILE_WEB_APP_BUNDLE_MAX_EAGER_BYTES = 12 * 1024 * 1024 + 592 * 1024
 // What only the app's own screens (Home, Settings) load; phones fetch it once per page update.
 export const MOBILE_WEB_APP_BUNDLE_MAX_APP_BYTES = 1024 * 1024
 export const MOBILE_WEB_APP_BUNDLE_MAX_ON_DEMAND_BYTES = 1024 * 1024
@@ -146,7 +148,6 @@ export function mobileWebAppBundleBudgetBytes(manifest) {
 // Measure sorted route prefixes with routes.slice(0,n), excluding locale catalogs: distinct importer sets determine chunks, not route count.
 // Re-measure table with measure-mobile-web-app-chunk-sweep.mjs when routes change; it is envelope’s only input, and pins must fail rather than permit arbitrary ceiling bumps.
 export const MOBILE_WEB_APP_BUNDLE_SCRIPT_SWEEP = [
-  ['./_layout.tsx', 4],
   ['./_layout.tsx', 4],
   ['./about.tsx', 6],
   ['./appearance-settings.tsx', 8],
