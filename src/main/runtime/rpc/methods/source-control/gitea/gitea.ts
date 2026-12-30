@@ -30,7 +30,11 @@ export const GITEA_METHODS = [
     },
     params: GiteaListRepos,
     handler: async (params, { runtime }) =>
-      runtime.listGiteaWorkspaceRepos(params.repo, params.worktree, params.wakeWslDistro === true)
+      runtime.parts.commands.reviews.gitea.listGiteaWorkspaceRepos(
+        params.repo,
+        params.worktree,
+        params.wakeWslDistro === true
+      )
   }),
   defineMethod({
     name: 'gitea.listPRs',
@@ -42,7 +46,7 @@ export const GITEA_METHODS = [
     },
     params: GiteaListPRs,
     handler: async (params, { runtime }) =>
-      runtime.listGiteaRepoPRs(
+      runtime.parts.commands.reviews.gitea.listGiteaRepoPRs(
         params.repo,
         params.state,
         params.page,
@@ -62,7 +66,7 @@ export const GITEA_METHODS = [
     },
     params: GiteaPRDetails,
     handler: async (params, { runtime }) =>
-      runtime.getGiteaRepoPRDetails(
+      runtime.parts.commands.reviews.gitea.getGiteaRepoPRDetails(
         params.repo,
         params.number,
         params.wakeWslDistro === true,
@@ -79,7 +83,7 @@ export const GITEA_METHODS = [
     },
     params: GiteaPRChecks,
     handler: async (params, { runtime }) =>
-      runtime.getGiteaRepoPRChecks(
+      runtime.parts.commands.reviews.gitea.getGiteaRepoPRChecks(
         params.repo,
         params.number,
         params.headSha ?? null,
@@ -97,7 +101,7 @@ export const GITEA_METHODS = [
     },
     params: GiteaPRFiles,
     handler: async (params, { runtime }) =>
-      runtime.getGiteaRepoPRFiles(
+      runtime.parts.commands.reviews.gitea.getGiteaRepoPRFiles(
         params.repo,
         params.number,
         params.headSha ?? null,
@@ -115,7 +119,7 @@ export const GITEA_METHODS = [
     },
     params: GiteaPRDiff,
     handler: async (params, { runtime }) =>
-      runtime.getGiteaRepoPRDiff(
+      runtime.parts.commands.reviews.gitea.getGiteaRepoPRDiff(
         params.repo,
         {
           number: params.number,
@@ -137,7 +141,7 @@ export const GITEA_METHODS = [
     },
     params: GiteaMergePR,
     handler: async (params, { runtime }) =>
-      runtime.mergeGiteaRepoPR(
+      runtime.parts.commands.reviews.gitea.mergeGiteaRepoPR(
         params.repo,
         params.number,
         params.method ?? null,
