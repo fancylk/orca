@@ -5,8 +5,8 @@ import {
   type RawGiteaCombinedStatus,
   type RawGiteaPullRequest
 } from './pull-request-mappers'
-import { findPullRequestByHeadFilter } from './pull-request-head-filter'
-import { matchesBranch } from './pull-request-head-ownership'
+import { findPullRequestByHeadFilter, supportsHeadFilter } from './pull-request-head-filter'
+import { matchesBranch, readGiteaPushRepoNames } from './pull-request-head-ownership'
 import {
   findVisibleBranchPullRequest,
   type BranchLookupOptions
@@ -107,7 +107,6 @@ async function findPullRequestByHead(
     sort: 'recentupdate',
     limit: 1
   })
-  // Servers without the filter ignore `head`. An empty list is authoritative either way.
   const first = list[0]
   // A recent comment on an old merged or closed PR can push the open PR past the one-item limit.
   if (first && (first.merged || first.state?.trim().toLowerCase() === 'closed')) {
@@ -187,156 +186,6 @@ export async function getGiteaPullRequest(
   return raw ? normalizePullRequest(repo, raw) : null
 }
 
-function scanRepoPullRequests(
-  apiBase: string,
-  pullsPath: string,
-  scanKey: string,
-  state: 'all' | 'open',
-  throwOnFailure: boolean
-) {
-  const suffix =
-    state === 'open'
-      ? throwOnFailure
-        ? '::open::strict'
-        : '::open'
-      : throwOnFailure
-        ? '::strict'
-        : ''
-  // Strict scans must not inherit an empty result produced by a failed lenient scan.
-  return scanGiteaPullRequests(
-    `${scanKey}${suffix}`,
-    (page) =>
-      requestJsonPageAtBase<RawGiteaPullRequest>(
-        apiBase,
-        pullsPath,
-        {
-          searchParams: {
-            state,
-            sort: 'recentupdate',
-            page,
-            limit: PULL_REQUEST_PAGE_LIMIT
-          },
-          timeoutMs: PULL_REQUEST_LIST_TIMEOUT_MS
-        },
-        throwOnFailure
-      ),
-    PULL_REQUEST_PAGE_LIMIT,
-    MAX_PULL_REQUEST_PAGES
-  )
-}
-
-async function resolveNormalizedPullRequest(
-  repo: GiteaRepoRef,
-  raw: RawGiteaPullRequest,
-  creationBase: string | undefined
-): Promise<GiteaPullRequestInfo | null> {
-  const review = await normalizePullRequest(repo, raw)
-  if (!review && creationBase) {
-    throw new Error('Gitea returned an invalid pull request')
-  }
-  return review
-}
-
-async function findPullRequestByExactRoute(args: {
-  repo: GiteaRepoRef
-  apiBase: string
-  pullsPath: string
-  branchName: string
-  exactBase: string
-  creationBase: string | undefined
-  throwOnFailure: boolean
-  findVisible: (
-    pulls: readonly RawGiteaPullRequest[]
-  ) => Promise<RawGiteaPullRequest | null | undefined>
-}): Promise<GiteaPullRequestInfo | null> {
-  const { repo, apiBase, pullsPath, branchName, exactBase, creationBase, findVisible } = args
-  // Qualify the source to use the exact route even for branches named `files` or `reviews`.
-  const head = encodeURIComponent(`${repo.owner}:${branchName}`)
-  const exact = await requestJsonAtBase<RawGiteaPullRequest>(
-    apiBase,
-    `${pullsPath}/${encodeURIComponent(exactBase)}/${head}`,
-    { allowNotFound: 'api' },
-    creationBase ? true : args.throwOnFailure
-  )
-  if (exact === null) {
-    if (creationBase) {
-      // The server can mask a permissions failure as a 404. Recheck access to the same pulls API.
-      await readPullRequests(apiBase, pullsPath, { limit: 1 })
-    }
-    return null
-  }
-  const review = await normalizePullRequest(repo, exact)
-  if (!review || !matchesBranch(exact, branchName)) {
-    if (creationBase || args.throwOnFailure) {
-      throw new Error('Gitea returned an invalid pull request')
-    }
-    return null
-  }
-  return (await findVisible([exact])) ? review : null
-}
-
-async function findCappedScanPullRequest(args: {
-  repo: GiteaRepoRef
-  apiBase: string
-  pullsPath: string
-  scanKey: string
-  repoPath: string
-  branchName: string
-  connectionId: string | null | undefined
-  options: BranchLookupOptions
-  creationBase: string | undefined
-  throwOnFailure: boolean
-  findVisible: (
-    pulls: readonly RawGiteaPullRequest[]
-  ) => Promise<RawGiteaPullRequest | null | undefined>
-}): Promise<GiteaPullRequestInfo | null> {
-  const {
-    repo,
-    apiBase,
-    pullsPath,
-    scanKey,
-    repoPath,
-    branchName,
-    connectionId,
-    options,
-    creationBase,
-    throwOnFailure,
-    findVisible
-  } = args
-  // Recent closed PRs can push an older open PR past the capped `state=all` window; Gitea 1.25 ignores `head`.
-  const openScan = await scanRepoPullRequests(apiBase, pullsPath, scanKey, 'open', throwOnFailure)
-  if (throwOnFailure && openScan.status === 'failed') {
-    throw new Error('Gitea pull request scan is incomplete')
-  }
-  const openRaw = await findVisible(openScan.pullRequests)
-  if (openRaw !== undefined) {
-    return openRaw ? resolveNormalizedPullRequest(repo, openRaw, creationBase) : null
-  }
-  const exactBase =
-    creationBase ??
-    (await getRepoDefaultBranchName(
-      repoPath,
-      connectionId,
-      getHostedReviewLocalGitOptions(options)
-    ))
-  if (exactBase) {
-    return findPullRequestByExactRoute({
-      repo,
-      apiBase,
-      pullsPath,
-      branchName,
-      exactBase,
-      creationBase,
-      throwOnFailure,
-      findVisible
-    })
-  }
-  if (throwOnFailure && creationBase) {
-    throw new Error('Gitea pull request scan is incomplete')
-  }
-  return null
-}
-
 export async function getGiteaPullRequestForBranch(
   repoPath: string,
   branch: string,
@@ -366,7 +215,7 @@ export async function getGiteaPullRequestForBranch(
   // Snapshot the base once so a Settings change cannot mix lookups across servers.
   const apiBase = await giteaApiBaseUrlForRepo(repo)
   const pullsPath = `/repos/${encodedRepoPath(repo)}/pulls`
-  const findVisible = (pulls: readonly RawGiteaPullRequest[]) =>
+  const findVisible = (pulls: readonly RawGiteaPullRequest[], onUnverifiedFork?: () => void) =>
     findVisibleBranchPullRequest(pulls, {
       apiBase,
       pullsPath,
@@ -374,31 +223,80 @@ export async function getGiteaPullRequestForBranch(
       branchName,
       linkedPRNumber,
       connectionId,
-      options
+      options,
+      onUnverifiedFork
     })
   const scanKey = giteaPullRequestScanKey(repo, apiBase)
-  const findByHeadFilter = () =>
-    findPullRequestByHeadFilter(
+  let hasUnverifiedFork = false
+  const noteUnverifiedFork = () => {
+    hasUnverifiedFork = true
+  }
+  const findByHeadFilter = async () => {
+    const found = await findPullRequestByHeadFilter(
       { apiBase, pullsPath, scanKey, branchName },
       linkedPRNumber,
-      findVisible
+      (pulls) => findVisible(pulls, noteUnverifiedFork)
     )
+    // The shared scan still accepts a recent fork PR.
+    return hasUnverifiedFork ? undefined : found
+  }
+  const isInspected = options.active || options.userRefresh
   let direct: RawGiteaPullRequest | null | undefined
   if (branchName && creationBase) {
     const byHead = await findPullRequestByHead(apiBase, pullsPath, branchName)
-    // A stranger's fork PR can hide this branch's own one behind the one-item limit.
-    direct = byHead ? await findVisible([byHead]) : byHead
-  } else if (branchName && (options.active || options.userRefresh)) {
+    // A stranger's fork PR can hide this branch's own one behind the one-item limit,
+    // so the shared scan decides while the fork is unverified.
+    let isUnverified = false
+    const visible = byHead
+      ? await findVisible([byHead], () => {
+          isUnverified = true
+        })
+      : byHead
+    direct = isUnverified ? undefined : visible
+    if (byHead === null) {
+      // Gitea's head filter omits fork PRs, unlike Forgejo's, so a branch pushed to a fork needs the scan.
+      const pushesTo = await readGiteaPushRepoNames({
+        repoPath,
+        branchName,
+        connectionId,
+        localGitOptions: getHostedReviewLocalGitOptions(options)
+      })
+      const base = `${repo.owner}/${repo.repo}`.toLowerCase()
+      const pushesToFork = pushesTo?.some((name) => name !== base)
+      direct = pushesToFork && !(await supportsHeadFilter(apiBase)) ? undefined : null
+    }
+  } else if (branchName && isInspected) {
     // Background cards share the one bounded scan instead of sending a request per branch.
     direct = await findByHeadFilter()
   }
-  const scan =
-    branchName && direct === undefined
-      ? await scanRepoPullRequests(apiBase, pullsPath, scanKey, 'all', throwOnFailure)
-      : null
+  const scanPulls = (state: 'all' | 'open') =>
+    scanGiteaPullRequests(
+      // Strict scans must not inherit an empty result produced by a failed lenient scan.
+      `${scanKey}::${state}${throwOnFailure ? '::strict' : ''}`,
+      (page) =>
+        requestJsonPageAtBase<RawGiteaPullRequest>(
+          apiBase,
+          pullsPath,
+          {
+            searchParams: { state, sort: 'recentupdate', page, limit: PULL_REQUEST_PAGE_LIMIT },
+            timeoutMs: PULL_REQUEST_LIST_TIMEOUT_MS
+          },
+          throwOnFailure
+        ),
+      PULL_REQUEST_PAGE_LIMIT,
+      MAX_PULL_REQUEST_PAGES
+    )
+  const scan = branchName && direct === undefined ? await scanPulls('all') : null
   const raw = direct === undefined ? await findVisible(scan?.pullRequests ?? []) : direct
+  const normalizeFound = async (found: RawGiteaPullRequest) => {
+    const review = await normalizePullRequest(repo, found)
+    if (!review && creationBase) {
+      throw new Error('Gitea returned an invalid pull request')
+    }
+    return review
+  }
   if (raw) {
-    return resolveNormalizedPullRequest(repo, raw, creationBase)
+    return normalizeFound(raw)
   }
 
   if (typeof linkedPRNumber === 'number') {
@@ -412,33 +310,67 @@ export async function getGiteaPullRequestForBranch(
       return normalizePullRequest(repo, linked)
     }
   }
-  if (scan?.status === 'capped' && (raw === undefined || (creationBase && !raw))) {
-    if (raw === undefined) {
-      const beyondScan = await findByHeadFilter()
-      if (beyondScan !== undefined) {
-        return beyondScan ? resolveNormalizedPullRequest(repo, beyondScan, creationBase) : null
+  const reportUndecided = (): null => {
+    if (throwOnFailure) {
+      throw new Error('Gitea pull request scan is incomplete')
+    }
+    return null
+  }
+  if (scan?.status === 'capped' && (creationBase || raw === undefined)) {
+    const beyondScan = creationBase ? undefined : await findByHeadFilter()
+    if (hasUnverifiedFork) {
+      return reportUndecided()
+    }
+    if (beyondScan !== undefined) {
+      return beyondScan && normalizePullRequest(repo, beyondScan)
+    }
+    // Recently updated closed PRs can push an older open PR out of the capped scan.
+    const openScan = await scanPulls('open')
+    const open = await findVisible(openScan.pullRequests, noteUnverifiedFork)
+    if (open) {
+      return normalizeFound(open)
+    }
+    // The exact route can name an old closed PR, so every open PR must have been ruled out first.
+    const canProveAbsence = isInspected && openScan.status === 'complete' && open === undefined
+    const exactBase =
+      creationBase ||
+      (canProveAbsence
+        ? scan.pullRequests[0]?.base?.repo?.default_branch?.trim() ||
+          (await getRepoDefaultBranchName(
+            repoPath,
+            connectionId,
+            getHostedReviewLocalGitOptions(options)
+          ))
+        : null)
+    // Qualify the source to use the exact route even for branches named `files` or `reviews`.
+    const head = encodeURIComponent(`${repo.owner}:${branchName}`)
+    const exact = exactBase
+      ? await requestJsonAtBase<RawGiteaPullRequest>(
+          apiBase,
+          `${pullsPath}/${encodeURIComponent(exactBase)}/${head}`,
+          { allowNotFound: 'api' },
+          true
+        )
+      : null
+    if (exact) {
+      const review = await normalizePullRequest(repo, exact)
+      if (!review || !matchesBranch(exact, branchName)) {
+        throw new Error('Gitea returned an invalid pull request')
       }
+      if (await findVisible([exact])) {
+        return review
+      }
+    } else if (creationBase) {
+      // The server can mask a permissions failure as a 404. Recheck access to the same pulls API.
+      await readPullRequests(apiBase, pullsPath, { limit: 1 })
     }
-    if (branchName) {
-      return findCappedScanPullRequest({
-        repo,
-        apiBase,
-        pullsPath,
-        scanKey,
-        repoPath,
-        branchName,
-        connectionId,
-        options,
-        creationBase,
-        throwOnFailure,
-        findVisible
-      })
+    // Without a base the exact route was never asked, so absence is unproven.
+    if (exactBase) {
+      return null
     }
   }
-  if (throwOnFailure && raw === undefined && scan && scan.status === 'failed') {
-    throw new Error('Gitea pull request scan is incomplete')
-  }
-  return null
+  const isScanIncomplete = raw === undefined && scan && scan.status !== 'complete'
+  return hasUnverifiedFork || isScanIncomplete ? reportUndecided() : null
 }
 
 /** Surface lookup failures as unavailable rather than a false missing review. */

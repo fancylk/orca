@@ -6,7 +6,11 @@ import {
 } from '../github/repositories/github-remote-identity-parsing'
 import { resolveSshConfigHostname } from '../github/repositories/github-ssh-host-alias-resolution'
 import { isUnresolvedSshHostAlias } from '../../shared/git/remotes/git-remote-host-alias'
-import { isLocalFilesystemRemote } from '../../shared/git/remotes/git-remote-identity'
+import {
+  hasEmbeddedUrlScheme,
+  isLocalFilesystemRemote,
+  parseScpRemoteUrl
+} from '../../shared/git/remotes/git-remote-identity'
 import { getPublicForgeProviderForHost } from '../../shared/git/remotes/public-forge-host'
 import { decodeURIComponentOrOriginal } from '../../shared/text/lenient-uri-decoding'
 import { configuredGiteaApiBaseUrlForHost } from './auth-config'
@@ -64,6 +68,10 @@ function isMirrorProxyBasePath(basePath: string): boolean {
   if (!basePath) {
     return false
   }
+  // Whole-path check catches a scheme hidden behind encoded slashes (`https%3A%2F%2Fhost`).
+  if (hasEmbeddedUrlScheme(basePath)) {
+    return true
+  }
   return basePath.split('/').some((segment) => {
     const lower = decodeURIComponentOrOriginal(segment).toLowerCase()
     if (lower === 'http:' || lower === 'https:' || lower === 'ssh:' || lower === 'git:') {
@@ -110,19 +118,15 @@ export function parseGiteaRepoRef(remoteUrl: string): GiteaRepoRef | null {
   if (isLocalFilesystemRemote(trimmed)) {
     return null
   }
-  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
-    const scpLike = trimmed.match(/^(?:[^@/:]+@)?([^:\s/]+):([^\s]+?)(?:\.git)?$/)
-    if (scpLike) {
-      const host = scpLike[1]
-      const path = scpLike[2]
-      return makeRepoRef(host, path, `https://${host.toLowerCase()}`, false)
-    }
+  const scp = parseScpRemoteUrl(trimmed)
+  if (scp) {
+    return makeRepoRef(scp.host, scp.path, `https://${scp.host.toLowerCase()}`, false)
   }
 
   try {
     const url = new URL(trimmed)
     const protocol = url.protocol.toLowerCase()
-    if (!['http:', 'https:', 'ssh:', 'git+ssh:'].includes(protocol)) {
+    if (!['http:', 'https:', 'ssh:', 'git+ssh:', 'ssh+git:'].includes(protocol)) {
       return null
     }
 

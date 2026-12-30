@@ -24,7 +24,10 @@ export const GITEA_METHODS = [
     name: 'gitea.listRepos',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: {
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none', member: false }
+    },
     params: GiteaListRepos,
     handler: async (params, { runtime }) =>
       runtime.listGiteaWorkspaceRepos(params.repo, params.worktree, params.wakeWslDistro === true)
@@ -33,7 +36,10 @@ export const GITEA_METHODS = [
     name: 'gitea.listPRs',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: {
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none', member: false }
+    },
     params: GiteaListPRs,
     handler: async (params, { runtime }) =>
       runtime.listGiteaRepoPRs(
@@ -50,7 +56,10 @@ export const GITEA_METHODS = [
     name: 'gitea.prDetails',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: {
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none', member: false }
+    },
     params: GiteaPRDetails,
     handler: async (params, { runtime }) =>
       runtime.getGiteaRepoPRDetails(
@@ -64,7 +73,10 @@ export const GITEA_METHODS = [
     name: 'gitea.prChecks',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: {
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none', member: false }
+    },
     params: GiteaPRChecks,
     handler: async (params, { runtime }) =>
       runtime.getGiteaRepoPRChecks(
@@ -79,7 +91,10 @@ export const GITEA_METHODS = [
     name: 'gitea.prFiles',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: {
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none', member: false }
+    },
     params: GiteaPRFiles,
     handler: async (params, { runtime }) =>
       runtime.getGiteaRepoPRFiles(
@@ -94,7 +109,10 @@ export const GITEA_METHODS = [
     name: 'gitea.prDiff',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: {
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none', member: false }
+    },
     params: GiteaPRDiff,
     handler: async (params, { runtime }) =>
       runtime.getGiteaRepoPRDiff(
@@ -113,7 +131,10 @@ export const GITEA_METHODS = [
     name: 'gitea.mergePR',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: {
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none', member: false }
+    },
     params: GiteaMergePR,
     handler: async (params, { runtime }) =>
       runtime.mergeGiteaRepoPR(
