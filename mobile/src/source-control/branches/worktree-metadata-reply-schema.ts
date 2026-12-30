@@ -8,6 +8,7 @@ export const worktreeSummaryReplySchema = z.object({
       baseRef: salvagedOptional('baseRef', z.string()),
       linkedPR: salvagedOptional('linkedPR', z.number()),
       linkedGitLabMR: salvagedOptional('linkedGitLabMR', z.number()),
+      linkedGiteaPR: salvagedOptional('linkedGiteaPR', z.number()),
       suppressedGitHubPR: salvagedOptional('suppressedGitHubPR', z.number()),
       branch: salvagedOptional('branch', z.string()),
       head: salvagedOptional('head', z.string()),

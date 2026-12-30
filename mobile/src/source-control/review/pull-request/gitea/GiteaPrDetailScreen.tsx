@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { RefreshControl, ScrollView, View, type HostInstance } from 'react-native'
 import { ChevronLeft, MoreHorizontal } from 'lucide-react-native'
 import { useQueryClient } from '@tanstack/react-query'
@@ -38,7 +38,7 @@ import { fetchMergeGiteaPr } from '../mobile-gitea-pr-rpc'
 import { GiteaPrOverview } from './GiteaPrDetailOverview'
 import { GiteaPrFilesList } from './GiteaPrFilesList'
 import { GiteaPrDetailDiffPane } from './GiteaPrDetailDiffPane'
-import { GiteaPrDetailFooter } from './GiteaPrDetailFooter'
+import { GiteaPrDetailMergeAction } from './GiteaPrDetailMergeAction'
 import { useGiteaViewedFiles, type GiteaViewedScope } from './gitea-pr-viewed-store'
 
 export type Props = {
@@ -66,7 +66,7 @@ function GiteaPrDetailMain({
   onSelectSegment,
   onRefresh,
   onOpenDiff,
-  onMerge
+  mergeAction
 }: {
   details: GiteaPrSidebarDetails
   checks: readonly PRCheckDetail[]
@@ -82,10 +82,7 @@ function GiteaPrDetailMain({
   onSelectSegment: (value: Segment) => void
   onRefresh: () => void
   onOpenDiff: (filePath: string) => void
-  onMerge: (
-    method: GiteaMergeMethod,
-    reviewedHeadSha: string | null
-  ) => Promise<{ ok: true } | { ok: false; error: string }>
+  mergeAction: ReactNode
 }) {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
@@ -96,7 +93,6 @@ function GiteaPrDetailMain({
   const [copied, setCopied] = useState(false)
   const moreRef = useRef<HostInstance>(null)
   const { gitea, files } = details
-  const headSha = gitea.headSha ?? null
   const overviewGrouped = segment === 'overview'
   const switchOnGrey = overviewGrouped && colorScheme === 'light'
   const menuGroups: ActionSheetAction[][] = [
@@ -204,6 +200,7 @@ function GiteaPrDetailMain({
           checksLoading={checksLoading}
           checksIncomplete={checksIncomplete}
           actionsUnavailable={actionsUnavailable}
+          mergeAction={mergeAction}
         />
       </ScrollView>
       {filesMounted || segment === 'files' ? (
@@ -219,12 +216,6 @@ function GiteaPrDetailMain({
           />
         </View>
       ) : null}
-      <GiteaPrDetailFooter
-        gitea={gitea}
-        headSha={headSha}
-        bottomInset={bottomInset}
-        onMerge={onMerge}
-      />
     </View>
   )
 }
@@ -401,7 +392,9 @@ export function GiteaPrDetailScreen({ hostId, worktreeId, submodulePath, number 
           }}
           onRefresh={() => void refresh()}
           onOpenDiff={openDiff}
-          onMerge={merge}
+          mergeAction={
+            <GiteaPrDetailMergeAction gitea={details.gitea} headSha={headSha} onMerge={merge} />
+          }
         />
       }
       page={

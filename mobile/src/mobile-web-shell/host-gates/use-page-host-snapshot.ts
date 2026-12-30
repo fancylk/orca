@@ -12,6 +12,7 @@ import {
 import {
   isGiteaPrViewedKeyForHost,
   isHostWorkspaceStorageKey,
+  isPageStorageKey,
   isPageStorageKeyForRoute,
   pageStorageEntriesForInit,
   pageStorageKeysForRoute,
@@ -124,7 +125,7 @@ export function usePageHostSnapshot(
 
   const readWorkspaceKey = useCallback(
     async (key: string): Promise<string | null> => {
-      const workspace = hostArea && isHostWorkspaceStorageKey(key, hostId)
+      const workspace = hostArea && isPageStorageKey(key) && isHostWorkspaceStorageKey(key, hostId)
       // Viewed-file memory carries its head SHA, so it is read on demand rather than primed by init.
       if (!workspace && !isGiteaPrViewedKeyForHost(key, hostId)) {
         throw new Error('this page may not read that key')

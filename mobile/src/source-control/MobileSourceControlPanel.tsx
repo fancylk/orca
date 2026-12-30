@@ -215,7 +215,12 @@ export function MobileSourceControlPanel({
     rereadPr: prController.rereadPRSlices,
     headSha: prController.effectiveHeadSha,
     showWorkflowErrors: activeTab !== 'changes',
-    onMerge: openMergeSheet
+    onMerge: openMergeSheet,
+    // The Gitea PR tab now shows Merge on its overview header; the shared bar keeps the other next steps.
+    mergeInPrHeader:
+      activeTab === 'pr' &&
+      prController.prSidebarProvider === 'gitea' &&
+      prController.prSidebarState.kind === 'ready'
   })
 
   const barInset =

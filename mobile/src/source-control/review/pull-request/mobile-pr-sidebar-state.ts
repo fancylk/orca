@@ -84,6 +84,7 @@ export type PrSidebarLoadDeps = {
       submodulePath?: string | null
       linkedGitHubPR?: number | null
       linkedGitLabMR?: number | null
+      linkedGiteaPR?: number | null
       currentHeadOid?: string | null
       force?: boolean
       userRefresh?: boolean

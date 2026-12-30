@@ -90,6 +90,7 @@ export function fetchHostedReviewForBranch(
     submodulePath?: string | null
     linkedGitHubPR?: number | null
     linkedGitLabMR?: number | null
+    linkedGiteaPR?: number | null
     currentHeadOid?: string | null
     force?: boolean
     userRefresh?: boolean
@@ -103,6 +104,7 @@ export function fetchHostedReviewForBranch(
       branch: args.branch,
       linkedGitHubPR: args.linkedGitHubPR ?? null,
       ...(args.linkedGitLabMR !== undefined ? { linkedGitLabMR: args.linkedGitLabMR } : {}),
+      ...(args.linkedGiteaPR !== undefined ? { linkedGiteaPR: args.linkedGiteaPR } : {}),
       ...(args.currentHeadOid ? { currentHeadOid: args.currentHeadOid } : {}),
       ...(args.force ? { force: true } : {}),
       // The user's Refresh alone may start the host's stopped WSL distro.

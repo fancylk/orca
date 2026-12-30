@@ -45,6 +45,7 @@ import { mobilePrSidebarStylesSheet } from './mobile-pr-sidebar-styles'
 import { useThemedStyles } from '../../../theme/themed-styles'
 import { formatReviewNumber } from './mobile-gitlab-mr-adapter'
 import { GiteaPrFilesRow, GiteaPrLabels, GiteaPrListEntryRow } from './gitea/GiteaPrSidebarRows'
+import { GiteaPrMergeAction } from './gitea/GiteaPrMergeAction'
 import {
   GiteaRepoNotice,
   GiteaRepoSwitcherBar,
@@ -303,6 +304,17 @@ function PrTabSections({
   return (
     <>
       <PrTabHeader data={data} />
+      {/* The same top merge action the standalone Gitea detail has, so both entries show it on the header screen. */}
+      {isGitea ? (
+        <GiteaPrMergeAction
+          pr={{ ...pr, state: tab.actions.resolveState(pr.state) }}
+          settings={data.gitea?.merge ?? null}
+          mergedBaseRef={data.gitea?.baseRef ?? pr.baseRefName}
+          error={tab.actions.error}
+          busy={tab.actions.isBusy({ kind: 'merge' })}
+          onPress={tab.openMergeSheet}
+        />
+      ) : null}
       <ListGroup separatorInset={LIST_LEADING_INSET}>
         {gates.map((row) => {
           const onPress = openGate(row)

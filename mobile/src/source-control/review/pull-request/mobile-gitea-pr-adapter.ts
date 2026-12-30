@@ -95,6 +95,8 @@ export async function loadGiteaBranchReview(
   const outcome = await deps.fetchForBranch(args.worktreeId, {
     branch: args.branch,
     ...(args.submodulePath ? { submodulePath: args.submodulePath } : {}),
+    // A Gitea PR linked to this workspace wins over a branch guess, as desktop's own link does.
+    linkedGiteaPR: link.linkedGiteaPR ?? null,
     currentHeadOid: args.headSha ?? null,
     force: args.refresh,
     userRefresh: args.refresh

@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
 import { GitMerge, GitPullRequest, Sparkles, type LucideIcon } from 'lucide-react-native'
 import { SheetPrimaryButton } from '../../../../components/sheets/SheetPrimaryButton'
@@ -9,7 +8,6 @@ import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { resolveGitHubPRMergeMethods } from '../../../../../../src/shared/github/pull-requests/merge/pull-request-merge-methods'
 import { resolveGitHubPRMergeState } from '../../../../../../src/shared/github/pull-requests/merge/pull-request-merge-state'
 import { resolveGitLabMRMergeState } from '../../../../../../src/shared/gitlab/gitlab-mr-merge-state'
-import type { PRInfo } from '../../../../../../src/shared/github/pull-requests/pull-request-types'
 import {
   GITLAB_READY_FOR_REVIEW_RUNTIME_CAPABILITY,
   MOBILE_GITHUB_MARK_PR_READY_RUNTIME_CAPABILITY
@@ -19,9 +17,9 @@ import { buildResolveConflictsPrompt } from '../../agent-launch/pr-ai-triage-pro
 import { useMobileLaunchAgentLabel } from '../../../../session/agent-launch/use-mobile-launch-agent-label'
 import { useHostProtocolGates } from '../../../../components/host-connection/host-protocol-gates-context'
 import { AgentLaunchNotice } from '../../../../agents/presentation/AgentLaunchNotice'
-import { presentGiteaMerge } from '../mobile-gitea-merge-presentation'
+
 import { presentPrMerge } from './pr-actions-state'
-import type { GiteaPrMergeSettings } from '../../../../../../src/shared/source-control/gitea/gitea-pr-types'
+
 import type { MobilePrTab } from '../use-mobile-pr-tab'
 import { prTabStylesSheet } from '../pr-tab-styles'
 import { useThemedStyles } from '../../../../theme/themed-styles'
@@ -108,17 +106,9 @@ export function PrTabBottomAction({ tab, bottomInset }: { tab: MobilePrTab; bott
   if (prState === 'closed') {
     return errorLine ? <View style={footerStyle}>{errorLine}</View> : null
   }
+  // Gitea's merge action sits on the PR overview's title/status/refs screen, so the dock keeps no second bar for it.
   if (isGitea) {
-    return (
-      <GiteaPrBottomAction
-        tab={tab}
-        pr={pr}
-        prState={prState}
-        mergeSettings={state.data.gitea?.merge ?? null}
-        errorLine={errorLine}
-        bottomInset={bottomInset}
-      />
-    )
+    return null
   }
   if (prState === 'draft') {
     return canMarkReady || errorLine ? (
@@ -244,47 +234,6 @@ export function PrTabBottomAction({ tab, bottomInset }: { tab: MobilePrTab; bott
     <View style={footerStyle}>
       {errorLine ?? reason}
       {action}
-    </View>
-  )
-}
-
-// Gitea keeps one primary Merge action in the footer; external links live in the top ⋯ menu.
-function GiteaPrBottomAction({
-  tab,
-  pr,
-  prState,
-  mergeSettings,
-  errorLine,
-  bottomInset
-}: {
-  tab: MobilePrTab
-  pr: PRInfo
-  prState: PRInfo['state']
-  mergeSettings: GiteaPrMergeSettings | null
-  errorLine: ReactNode
-  bottomInset: number
-}) {
-  const styles = useThemedStyles(prTabStylesSheet)
-  const t = useMobileTranslation()
-  const { actions } = tab
-  const merge = presentGiteaMerge(
-    { ...pr, state: prState },
-    mergeSettings?.default ?? 'merge',
-    t,
-    mergeSettings
-  )
-  const reason = merge.hint
-  return (
-    <View style={[styles.footer, { paddingBottom: Math.max(bottomInset, spacing.md) }]}>
-      {errorLine ?? (reason ? <Text style={styles.reason}>{reason}</Text> : null)}
-      <ActionButton
-        tone="merge"
-        icon={GitMerge}
-        label={merge.enabled ? t('pullRequest.prActionsSection.mergeButton', 'Merge') : merge.label}
-        onPress={tab.openMergeSheet}
-        busy={actions.isBusy({ kind: 'merge' })}
-        disabled={!merge.enabled}
-      />
     </View>
   )
 }

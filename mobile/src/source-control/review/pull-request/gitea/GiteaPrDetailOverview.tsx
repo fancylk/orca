@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import type { PRCheckDetail } from '../../../../../../src/shared/github/checks/check-types'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
@@ -28,13 +28,16 @@ export function GiteaPrOverview({
   checks,
   checksLoading,
   checksIncomplete,
-  actionsUnavailable
+  actionsUnavailable,
+  mergeAction
 }: {
   details: GiteaPrSidebarDetails
   checks: readonly PRCheckDetail[]
   checksLoading: boolean
   checksIncomplete: boolean
   actionsUnavailable: boolean
+  /** The merge action, on this title/status/refs screen so it is visible without scrolling. */
+  mergeAction?: ReactNode
 }) {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
@@ -95,6 +98,7 @@ export function GiteaPrOverview({
           </Text>
         </Text>
       </View>
+      {mergeAction}
       <ListGroup separatorInset={LIST_LEADING_INSET}>
         <GiteaPrChecksCard
           key="checks"

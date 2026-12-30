@@ -22,7 +22,7 @@ function buildWorktreeSetLinkParams(
 
 export type WorktreeGitHubPRLink = Pick<
   MobileWorktreeSummary,
-  'linkedPR' | 'linkedGitLabMR' | 'suppressedGitHubPR' | 'pushTarget'
+  'linkedPR' | 'linkedGitLabMR' | 'linkedGiteaPR' | 'suppressedGitHubPR' | 'pushTarget'
 >
 
 export function buildWorktreeSetHostedReviewLinkParams(
@@ -141,6 +141,7 @@ export function unlinkMobilePr(
 const NO_GITHUB_PR_LINK: WorktreeGitHubPRLink = {
   linkedPR: null,
   linkedGitLabMR: null,
+  linkedGiteaPR: null,
   suppressedGitHubPR: null,
   pushTarget: null
 }

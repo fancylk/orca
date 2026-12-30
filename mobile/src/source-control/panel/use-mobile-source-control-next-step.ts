@@ -26,7 +26,11 @@ import {
   type MobileSourceControlPrimaryAction,
   type MobileSourceControlReviewInputs
 } from '../workflows/mobile-source-control-primary-action'
-import { buildNextStepReviewInput, buildMobileNextStepBar } from './mobile-source-control-next-step'
+import {
+  buildNextStepReviewInput,
+  buildMobileNextStepBar,
+  type MobileNextStepBarView
+} from './mobile-source-control-next-step'
 import { useMobileSourceControlAgentName } from './use-mobile-source-control-agent-name'
 import type { MobileSourceControlState } from '../use-mobile-source-control-state'
 
@@ -47,6 +51,8 @@ type Params = {
   showWorkflowErrors: boolean
   /** Opens the PR tab's Merge sheet, which picks the method, instead of confirming the default. */
   onMerge?: () => void
+  /** The Gitea PR tab shows Merge on its overview header, so the shared bar must not repeat it at the foot. */
+  mergeInPrHeader?: boolean
 }
 
 export type MobileMergeConfirm = {
@@ -69,7 +75,8 @@ export function useMobileSourceControlNextStep({
   rereadPr,
   headSha,
   showWorkflowErrors,
-  onMerge
+  onMerge,
+  mergeInPrHeader = false
 }: Params) {
   const t = useMobileTranslation()
   const { client, connState, status, createPrAction, primaryActionArgs, busyAction } = state
@@ -206,82 +213,88 @@ export function useMobileSourceControlNextStep({
     [provider, readyPr, status, triage, worktreeId]
   )
 
-  const view = useMemo(
-    () =>
-      buildMobileNextStepBar({
-        step,
-        primaryAction,
-        createPrAction,
-        provider,
-        pr,
-        prDetails: readyPr?.details ?? null,
-        giteaMergeSettings: readyPr?.gitea?.merge ?? null,
-        createBlocked:
-          giteaSubmodulePath === null &&
-          reviewAbsent &&
-          createPrAction.visible &&
-          Boolean(createPrAction.hint),
-        agentName,
-        t,
-        busy: {
-          completingMerge: busyAction === MOBILE_COMPLETE_MERGE_ACTION_ID,
-          agentLaunch: triage.isBusy('fix-checks') || triage.isBusy('resolve-conflicts'),
-          agentUnavailable: triage.availability !== 'available',
-          merge: actions.isBusy({ kind: 'merge' }),
-          autoMerge: actions.isBusy({ kind: 'autoMerge' }),
-          ioBusy: busyAction !== null,
-          prMutationsBlocked: actions.blocked !== null
-        },
-        handlers: {
-          completeMerge: () => void state.completeMerge(),
-          resolveConflicts,
-          fixChecks: () => {
-            if (readyPr) {
-              void triage.launch('fix-checks', () =>
-                buildPrFixChecksPrompt({
-                  client,
-                  worktreeId,
-                  provider,
-                  gitlabProject,
-                  pr: readyPr.pr,
-                  checks: readyPr.checks
-                })
-              )
-            }
-          },
-          merge: onMerge
-            ? () => onMerge()
-            : (method) => setMergeIntent({ method, headSha: readyPr?.pr.headSha ?? null }),
-          setAutoMerge: (enabled) =>
-            actions.setAutoMerge(
-              enabled,
-              pr
-                ? resolveGitHubPRMergeMethods(pr.mergeMethodSettings ?? null).defaultMethod
-                : undefined
-            )
-        }
-      }),
-    [
-      actions,
-      agentName,
-      busyAction,
-      client,
-      createPrAction,
-      gitlabProject,
-      onMerge,
-      pr,
-      primaryAction,
-      provider,
-      readyPr,
-      resolveConflicts,
-      reviewAbsent,
-      state,
+  const view = useMemo<MobileNextStepBarView>(() => {
+    if (
+      mergeInPrHeader &&
+      (step.kind === 'merge' || step.kind === 'merge_blocked' || step.kind === 'merged')
+    ) {
+      return { kind: 'hidden' }
+    }
+    return buildMobileNextStepBar({
       step,
+      primaryAction,
+      createPrAction,
+      provider,
+      pr,
+      prDetails: readyPr?.details ?? null,
+      giteaMergeSettings: readyPr?.gitea?.merge ?? null,
+      createBlocked:
+        giteaSubmodulePath === null &&
+        status?.head !== '(initial)' &&
+        reviewAbsent &&
+        createPrAction.visible &&
+        Boolean(createPrAction.hint),
+      agentName,
       t,
-      triage,
-      worktreeId
-    ]
-  )
+      busy: {
+        completingMerge: busyAction === MOBILE_COMPLETE_MERGE_ACTION_ID,
+        agentLaunch: triage.isBusy('fix-checks') || triage.isBusy('resolve-conflicts'),
+        agentUnavailable: triage.availability !== 'available',
+        merge: actions.isBusy({ kind: 'merge' }),
+        autoMerge: actions.isBusy({ kind: 'autoMerge' }),
+        ioBusy: busyAction !== null,
+        prMutationsBlocked: actions.blocked !== null
+      },
+      handlers: {
+        completeMerge: () => void state.completeMerge(),
+        resolveConflicts,
+        fixChecks: () => {
+          if (readyPr) {
+            void triage.launch('fix-checks', () =>
+              buildPrFixChecksPrompt({
+                client,
+                worktreeId,
+                provider,
+                gitlabProject,
+                pr: readyPr.pr,
+                checks: readyPr.checks
+              })
+            )
+          }
+        },
+        merge: onMerge
+          ? () => onMerge()
+          : (method) => setMergeIntent({ method, headSha: readyPr?.pr.headSha ?? null }),
+        setAutoMerge: (enabled) =>
+          actions.setAutoMerge(
+            enabled,
+            pr
+              ? resolveGitHubPRMergeMethods(pr.mergeMethodSettings ?? null).defaultMethod
+              : undefined
+          )
+      }
+    })
+  }, [
+    actions,
+    agentName,
+    busyAction,
+    client,
+    createPrAction,
+    gitlabProject,
+    mergeInPrHeader,
+    onMerge,
+    pr,
+    primaryAction,
+    provider,
+    readyPr,
+    resolveConflicts,
+    reviewAbsent,
+    state,
+    step,
+    t,
+    triage,
+    worktreeId
+  ])
 
   const triageKey: PrAiTriageKey | null =
     step.kind === 'fix_checks'
